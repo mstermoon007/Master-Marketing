@@ -110,6 +110,8 @@ def _validate_rows(fields, form_data):
         for f in fields:
             if not isinstance(f, dict):
                 continue
+            if f.get("type") == "group":
+                continue
             key = f.get("fieldKey")
             label = f.get("label") or key or "字段"
             raw = values.get(key)

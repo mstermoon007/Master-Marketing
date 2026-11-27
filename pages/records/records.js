@@ -2,9 +2,6 @@ const session = require('../../utils/session')
 const store = require('../../utils/store')
 const dateUtil = require('../../utils/date')
 
-// 与首页约定的跨页参数（tabBar 页不支持 URL 传参）
-const BACKFILL_KEY = 'backfill_date'
-
 Page({
   data: {
     authState: 'checking',
@@ -29,9 +26,8 @@ Page({
     try {
       const ctx = await session.loadContext()
       if (!ctx.uid) {
-        // index 是 tabBar 页，必须用 switchTab；同时复位 loading 避免卡在「加载中…」
         this.setData({ loading: false })
-        wx.switchTab({ url: '/pages/index/index' })
+        wx.navigateTo({ url: '/pages/auth/auth' })
         return
       }
       if (!ctx.member || !ctx.team) {
@@ -42,7 +38,7 @@ Page({
     } catch (e) {
       if (!session.hasSession()) {
         this.setData({ loading: false })
-        wx.switchTab({ url: '/pages/index/index' })
+        wx.navigateTo({ url: '/pages/auth/auth' })
         return
       }
       this.setData({ authState: 'ready', loading: false, errorText: e.message || '加载失败' })
@@ -86,7 +82,7 @@ Page({
     } catch (e) {
       if (!session.hasSession()) {
         this.setData({ loading: false })
-        wx.switchTab({ url: '/pages/index/index' })
+        wx.navigateTo({ url: '/pages/auth/auth' })
         return
       }
       this.setData({ loading: false, errorText: e.message || '加载失败' })
@@ -163,22 +159,15 @@ Page({
   },
 
   goToday: function () {
-    wx.switchTab({ url: '/pages/index/index' })
+    wx.navigateTo({ url: '/pages/report/report' })
   },
 
-  // 跳到首页并把日期切到指定日；超出补录窗口时由首页自动忽略
   goEntryDate: function (date) {
     if (!dateUtil.isEntryDateAllowed(date)) {
       wx.showToast({ title: '仅支持补录近 ' + dateUtil.BACKFILL_DAYS + ' 天', icon: 'none' })
       return
     }
-    try {
-      wx.setStorageSync(BACKFILL_KEY, date)
-    } catch (e) {
-      wx.showToast({ title: '本地存储不可用，请在首页手动选择日期', icon: 'none' })
-      return
-    }
-    wx.switchTab({ url: '/pages/index/index' })
+    wx.navigateTo({ url: '/pages/report/report?date=' + date })
   },
 
   // 漏填某天时，列表里没有该天的记录可点，因此提供独立的补录入口（默认昨天）

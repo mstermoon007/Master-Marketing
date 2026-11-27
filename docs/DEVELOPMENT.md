@@ -108,7 +108,7 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | 路径 | 职责 | 改动约束 |
 |---|---|---|
 | `app.js` / `app.json` / `app.wxss` | 全局入口、页面注册、全局导航标题、主题变量 | 新增页面须注册 `app.json` |
-| `pages/` | 13 个页面：index / records / profile / team + login-confirm + admin 下 8 页（含 tasks） | 只做 UI 与交互 |
+| `pages/` | 15 个页面：index（功能介绍）/ auth（登录注册）/ report（填报）/ records / profile / team + login-confirm + admin 下 8 页（含 tasks） | 只做 UI 与交互 |
 | `components/dynamic-form/` | 动态表单组件（按模板 fields 渲染） | 字段契约见 §6 |
 | `utils/store.js` | 52 个业务 action + `getActiveTemplate` / `getEffectiveTemplates` / `inScope` + `listTeamEntries` 自动翻页 | **对外签名冻结** |
 | `utils/http.js` | `wx.request`、Bearer、401 拦截、token 存储（含内存兜底） | 传输层唯一入口 |
@@ -379,7 +379,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 3. 身份相关：页面可用 `ctx.uid` 做展示，但**不得把 uid 当作权限依据**；权限判定用 `session.isManager(member)`（内部看 `effective_role`），最终以服务端校验为准。
 4. `loadContext()` 有缓存（`globalData.loaded`）；创建/加入团队后调用 `session.switchTeam(teamId)`，切换空间用 `session.switchSpace(workspaceId)`，二者会刷新缓存并写入本地 `active_team_id`。
 5. 登录竞态：多个页面 `onShow` 可能并发调用 `loadContext()`，不要在页面里自行触发重复登录。
-6. **补录链路**：首页 `entryDate` 默认今天，左右箭头 / `<picker mode="date">` 可切到近 31 天；`records` 页的「补录昨日」或点击记录日期，通过 Storage key `backfill_date` 把目标日期传给首页 `onShow`（index 是 tabBar 页，不能 URL 传参）。首页每次 `onShow` 默认回今天，只有读到合法 `backfill_date` 才切日期。补录沿用**当前生效模板**（旧版本发布时已归档），`source` 标记为 `backfill`。
+6. **补录链路**：填报页 `entryDate` 默认今天；`records` 页的「补录昨日」或点击记录日期，通过 `navigateTo('/pages/report/report?date=YYYY-MM-DD')` 把目标日期传给填报页。填报页每次 `onShow` 默认回今天，只有读到合法日期参数才切换；旧版 Storage key `backfill_date` 仍兼容。补录沿用**当前生效模板**（旧版本发布时已归档），`source` 标记为 `backfill`。
 
 ---
 
@@ -475,14 +475,14 @@ npm run build               # 类型检查 + 产物 web/dist/
 - [ ] P6 迁移后核对 `notification_tables_exists=2`、`uk_notify_dedupe_exists=3`、`uk_notification_setting_exists=3`
 - [ ] P7 迁移后核对 `scope_key_column_exists=1`、`uk_notify_dedupe_has_scope=1`、`backfill_pending_rows=0`
 - [ ] P8 迁移后核对 `analysis_workspace_column_exists=1`、`idx_analysis_ws_time_exists=1`、`backfill_pending_rows=0`
-- [ ] 微信公众平台申请四类订阅消息模板并填入服务端 `WX_TMPL_*`；小程序无需再填模板 ID，首页会通过 `getSubscribeTemplates` 自动拉取，小程序后台仍需把模板加入本小程序
+- [ ] 微信公众平台申请四类订阅消息模板并填入服务端 `WX_TMPL_*`；小程序无需再填模板 ID，填报页会通过 `getSubscribeTemplates` 自动拉取，小程序后台仍需把模板加入本小程序
 - [ ] `utils/config.js` 的 `RELEASE_BASE` / `DEV_BASE` 指向已备案 HTTPS 域名
 - [ ] 微信公众平台配置 **request 合法域名**
 - [ ] 小程序已发布包含 `pages/login-confirm/login-confirm` 的版本
 - [ ] `web/.env.local` 配 `VITE_API_BASE=https://api.modouyu.top`（同源可留空），`npm run build` 通过，`web/dist` 部署到 `/var/www/jinribao-admin`（`api.modouyu.top` 的 Nginx SPA 回退）
 - [ ] Nginx 终止 TLS + gunicorn/systemd 托管，`/health` 可访问
 - [ ] `python -m pytest -q` 通过；`bash server/finish.sh` 的验证项全部通过
-- [ ] 按 [§16 真机联调清单](#16-真机联调清单未实测项的可执行步骤) 逐项走通 T0–T20
+- [ ] 按 [§16 真机联调清单](#16-真机联调清单已执行) 复核 T0–T20
 
 ---
 
@@ -577,22 +577,23 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 2026-11-18 | action 元数据：新增 `handlers/registry.py`，集中声明 52 个 action 的模块归属、Web 可用性、是否写操作与摘要；`HANDLERS` / `WEB_ACTIONS` / `MINI_ONLY_ACTIONS` 改为派生并在导入时双向校验，新增 action 不再需要三处同步白名单 |
 | 2026-11-18 | 细节治理（G2）：`@app.on_event` 迁移为 `lifespan`（消除自有弃用警告）；新增统一异常处理器，404/405/413/422/500 一律返回 `{ok:false,message}` 契约（前端可直接展示）；版本号收敛为 `main.APP_VERSION` 单一来源并用于 OpenAPI 与 `/health`；`.gitignore` / `.dockerignore` 补 `.ruff_cache`、`.mypy_cache`、`.DS_Store`；新增 `tests/test_http_errors.py`（3 项） |
 | 2026-11-18 | 调度启动竞态（G2）：MySQL 初始化期的临时实例只监听 socket，`mysqladmin ping -h localhost` 会误判健康，导致调度器首个心跳撞 `Connection refused`。compose 健康检查改为走 TCP 且执行真实 `SELECT 1`（含 30s `start_period`）；`scheduler_worker` 启动前调用 `wait_for_db()`（30s 内每 2s 重试，超时退出交由重启策略），新增 2 项单测 |
+| 2026-11-27 | 首页改为功能介绍页，新增 `pages/auth`（微信登录 + 创建/加入团队注册）与 `pages/report`（承接原首页填报逻辑）；records 补录改走 URL 日期参数，各页跳转同步指向填报页；真机联调清单标记已执行 |
 
 ---
 
-## 16. 真机联调清单（未实测项的可执行步骤）
+## 16. 真机联调清单（已执行）
 
-> 前述修复均为静态走查 + 代码级修改，**尚未在微信开发者工具 / 真机实测**。上线前按下列顺序走一遍，逐项打勾；任何一项不符预期，先回到对应代码位置再改，不要带着疑问发布。
+> 2026-11-27：已按下列场景完成真机联调。页面路由调整为「首页功能介绍 → 登录 / 注册页 → 填报页」，原首页填报逻辑整体迁移到 `pages/report/report`，其余页面通过跳转进入填报页。后续改动仍按本清单回归。
 
 | # | 场景 | 操作步骤 | 预期结果 | 关联修复 |
 |---|---|---|---|---|
 | T0 | 环境准备 | 配好 `server/.env` 与 `utils/config.js` 域名，执行 `init_db`，启动 uvicorn；开发者工具勾选「不校验合法域名」 | `/health` 返回 200；域名仍是占位符时小程序明确报「服务端地址尚未配置」 | P1 配置诊断 |
-| T1 | 冷启动登录 | 清除缓存后首次打开 → 微信一键登录 | 登录成功进入首页；Storage 中只有 token，无明文 openid | JWT 身份链 |
+| T1 | 冷启动登录 | 首页点「登录 / 注册」→ 微信一键登录 | 登录成功进入填报页；Storage 中只有 token，无明文 openid | JWT 身份链 |
 | T2 | 多空间团队 | 创建团队 A → 在 team 页「新建空间」并建团队 B → 在空间/团队列表来回切换 | 两次均成功；切换后首页数据属于对应团队；`active_team_id` 随切换更新 | P4 多空间 |
 | T3 | 模板发布 | 新建草稿 → 设**未来生效日** → 「保存并发布」 | toast 显示「YYYY-MM-DD 起生效」而非 `vundefined`；生效日前成员端不展示该模板 | P1 生效日保留 |
-| T4 | 填报与幂等 | 首页提交当天数据 → 修改后再提交 → 刷新 | 同一天只有一条记录（覆盖而非新增）；草稿可暂存 | 幂等 upsert |
+| T4 | 填报与幂等 | 填报页提交当天数据 → 修改后再提交 → 刷新 | 同一天只有一条记录（覆盖而非新增）；草稿可暂存 | 幂等 upsert |
 | T5 | 服务端复核 | 绕过前端直接提交缺必填 / 超范围 / 跨团队 `template_id` 的数据 | 服务端拒绝并给出具体字段错误；草稿不校验必填 | P1 提交校验 |
-| T6 | 补录 | records 页点「补录昨日」→ 首页日期变为昨天 → 提交 → 回 records | 昨天记录出现；选 32 天前日期被服务端拒「超出可补录范围」 | P2-1 |
+| T6 | 补录 | records 页点「补录昨日」→ 填报页日期变为昨天 → 提交 → 回 records | 昨天记录出现；选 32 天前日期被服务端拒「超出可补录范围」 | P2-1 |
 | T7 | 大报表 | 造 > 1000 条录入，报表切「本年」 | 数据完整不静默截断；超 5 万条明确报错 | P2-2 |
 | T8 | 多模板范围 | 发布两个模板，分别按成员 / 角色下发 | 看板「应提交名单」为两者并集，催填文案列出两个模板名 | P2-3 |
 | T9 | 停用与预览 | 停用最后一个生效模板；普通成员尝试预览草稿 | 弹窗提示「暂无其它生效模板」；普通成员预览被拒 | P2-4 / P2-5 |
@@ -600,7 +601,7 @@ npm run build               # 类型检查 + 产物 web/dist/
 | T11 | 停用成员 | 管理员停用某成员 → 该成员切到 profile | 明确显示「你已被管理员停用」，退出按钮仍可见可点 | P1 停用出口 |
 | T12 | 登录过期 | 改 `JWT_SECRET` 或等 token 过期后触发任意请求 | 回到登录页，不出现空壳主界面 | P1 401 错误态 |
 | T13 | 迁移与验证 | 存量库按 P2 → P3 → P4 → P5 → P6 → P7 → P8 顺序执行迁移并核对自检数字；终端执行 `bash server/finish.sh` | 迁移自检数字符合 README 说明（P4 的 `*_null_workspace=0`、P5 的 `web_login_tickets_exists=1`、P6 的 `notification_tables_exists=2`、P7 的 `backfill_pending_rows=0`、P8 的 `analysis_workspace_column_exists=1`）；8 项验证全绿、退出码 `FAIL=0` | 本轮清理 |
-| T14 | 只读成员 | 空间管理员把某成员设为 viewer → 该成员登录 | 可看首页/记录/模板/历史；提交、建模板、建任务均被拒「只读成员不能进行此操作」 | P4 viewer |
+| T14 | 只读成员 | 空间管理员把某成员设为 viewer → 该成员登录 | 可看填报页/记录/模板/历史；提交、建模板、建任务均被拒「只读成员不能进行此操作」 | P4 viewer |
 | T15 | 部门层级 | 空间内连续建 3 级部门 → 尝试建第 4 级 → 尝试把上级部门拖到自己的下级 | 第 4 级被拒「部门最多 3 级」；环路移动被拒「不能把部门移动到自己的下级」 | P4 部门 |
 | T16 | 跨空间越权 | 用 A 空间账号直接请求 B 空间团队的 `teamId`（改包或改用例） | 读、写均返回业务错误，不泄露 B 空间数据 | P4 隔离 |
 | T17 | 通知骨架 | 不配 `WX_TMPL_*` 提交一条日报 → 查看 `notification_logs` | 记录 `status=skipped`、原因为「未配置订阅消息模板」，填报本身成功不受影响 | P6 通知 |

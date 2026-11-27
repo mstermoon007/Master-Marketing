@@ -101,6 +101,20 @@
   color: var(--danger);
 }
 
+.advanced-toggle {
+  padding: 16rpx 0 8rpx;
+  margin-bottom: 12rpx;
+  font-size: 24rpx;
+  color: var(--brand);
+  border-top: 2rpx dashed var(--line);
+}
+
+.field-advanced-toggle {
+  border-top: none;
+  padding: 8rpx 0 12rpx;
+  margin: 0 0 12rpx;
+}
+
 .add-field-btn {
   margin-top: 8rpx;
 }

@@ -21,7 +21,9 @@ function displayFields(fields) {
   return fields.map(function (f) {
     const out = Object.assign({}, f)
     if (f.description) out.descText = f.description
+    out.placeholderText = f.placeholder || '请输入' + f.label
     if (NUMERIC_TYPES.indexOf(f.type) >= 0) {
+      out.placeholderText = f.placeholder || '填写数字'
       const v = f.validation || {}
       const hasMin = v.min !== undefined && v.min !== null && v.min !== ''
       const hasMax = v.max !== undefined && v.max !== null && v.max !== ''
@@ -31,6 +33,40 @@ function displayFields(fields) {
     }
     return out
   })
+}
+
+// 一级分组及其二级明细字段：用于标题行实时汇总
+function buildGroups(fields) {
+  return fields
+    .filter(function (f) {
+      return f.type === 'group'
+    })
+    .map(function (g) {
+      const children = fields.filter(function (f) {
+        return f.type !== 'group' && f.parentKey === g.fieldKey
+      })
+      const unit = children.length && children[0].unit ? children[0].unit : ''
+      return { fieldKey: g.fieldKey, unit: unit }
+    })
+}
+
+// 汇总当前行内某分组下所有二级数值字段之和（空值不按 0 计入文本以外的逻辑）
+function calcGroupTotals(values, groups, fields) {
+  const totals = {}
+  groups.forEach(function (g) {
+    let sum = 0
+    fields.forEach(function (f) {
+      if (f.type === 'group' || f.parentKey !== g.fieldKey) return
+      const raw = values[f.fieldKey]
+      if (raw === undefined || raw === null || raw === '') return
+      const n = Number(raw)
+      if (isNaN(n)) return
+      sum += n
+    })
+    const rounded = Math.round(sum * 100) / 100
+    totals[g.fieldKey] = { value: rounded, text: String(rounded) + (g.unit ? ' ' + g.unit : '') }
+  })
+  return totals
 }
 
 // 多选字段的选中状态映射：checks[fieldKey][option] = true/false
@@ -90,6 +126,9 @@ Component({
       const tpl = this.properties.template
       if (!tpl || !tpl.fields) return
       const fields = displayFields(sortedFields(tpl.fields))
+      const groups = buildGroups(fields)
+      this._fields = fields
+      this._groups = groups
       const repeatable = tpl.entry_mode === 'repeatable'
       let rows = []
       const incoming = this.properties.value
@@ -109,6 +148,7 @@ Component({
       }
       rows = rows.map(function (r) {
         r.checks = buildChecks(fields, r.values)
+        r.groupTotals = calcGroupTotals(r.values, groups, fields)
         return r
       })
       this.setData({
@@ -132,8 +172,11 @@ Component({
       const rows = this.data.rows
       for (let i = 0; i < rows.length; i++) {
         if (rows[i].rowId === rowId) {
+          const merged = Object.assign({}, rows[i].values)
+          merged[key] = val
           const patch = {}
           patch['rows[' + i + '].values.' + key] = val
+          patch['rows[' + i + '].groupTotals'] = calcGroupTotals(merged, this._groups, this._fields)
           this.setData(patch)
           break
         }
@@ -174,6 +217,7 @@ Component({
           const patch = {}
           patch['rows[' + i + '].values.' + key] = e.detail.value
           patch['rows[' + i + '].checks.' + key] = buildChecks(this.data.fields, merged)[key]
+          patch['rows[' + i + '].groupTotals'] = calcGroupTotals(merged, this._groups, this._fields)
           this.setData(patch)
           break
         }
@@ -189,7 +233,12 @@ Component({
         }
       })
       const rows = this.data.rows.concat([
-        { rowId: genRowId(), values: values, checks: buildChecks(this.data.fields, values) },
+        {
+          rowId: genRowId(),
+          values: values,
+          checks: buildChecks(this.data.fields, values),
+          groupTotals: calcGroupTotals(values, this._groups, this._fields),
+        },
       ])
       this.setData({ rows: rows })
       this.emit()
@@ -207,7 +256,12 @@ Component({
             values[f.fieldKey] = f.default
           }
         })
-        rows.push({ rowId: genRowId(), values: values, checks: buildChecks(this.data.fields, values) })
+        rows.push({
+          rowId: genRowId(),
+          values: values,
+          checks: buildChecks(this.data.fields, values),
+          groupTotals: calcGroupTotals(values, this._groups, this._fields),
+        })
       }
       this.setData({ rows: rows })
       this.emit()

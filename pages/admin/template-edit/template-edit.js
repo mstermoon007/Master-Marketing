@@ -11,6 +11,7 @@ const TYPE_OPTIONS = [
   { value: 'select', label: '单选' },
   { value: 'multiselect', label: '多选' },
   { value: 'date', label: '日期' },
+  { value: 'group', label: '分组标题' },
 ]
 const TYPE_LABELS = TYPE_OPTIONS.map(function (o) {
   return o.label
@@ -27,6 +28,8 @@ const STAT_TYPE_LABELS = STAT_TYPE_OPTIONS.map(function (o) {
   return o.label
 })
 const STAT_TYPE_TEXT = { none: '不统计', sum: '求和', count: '计数', avg: '平均' }
+
+const LEVEL_OPTIONS = ['一级', '二级']
 
 const SCOPE_OPTIONS = [
   { value: 'all', label: '全员' },
@@ -59,9 +62,14 @@ function genFieldKey() {
   return 'f_' + Math.random().toString(36).slice(2, 8)
 }
 
-// 「地产日报」预设字段（线上媒体含抖音/视频号/微信朋友券/其他媒体分渠道）
+// 「地产日报」预设字段：两级数据分级
+// 一级：系统录入数据 / 客户获取路径 / 客户接待数 / 微信好友数量 / 客户描摹
+// 二级：客户获取路径（线下自拓、抖音获客、视频号获客、其他媒体、朋友转介）
+//      客户接待数（邀约到访、自上到访、成交客户、成交房源）
 function estatePresetFields() {
   const mk = function (fieldKey, label, type, sort, extra) {
+    const isGroup = type === 'group'
+    const countable = !isGroup && type !== 'textarea'
     return Object.assign(
       {
         fieldKey: fieldKey,
@@ -69,32 +77,45 @@ function estatePresetFields() {
         type: type,
         required: false,
         default: null,
-        unit: type === 'textarea' ? '' : '组',
+        unit: countable ? '组' : '',
         placeholder: '',
         description: '',
         analysisCategory: '',
-        statType: type === 'textarea' ? 'none' : 'sum',
+        statType: countable ? 'sum' : 'none',
         options: [],
         optionsText: '',
         validation: { min: '', max: '', pattern: '' },
-        aggregate: { enabled: type !== 'textarea', method: 'sum', dimension: 'member' },
+        aggregate: { enabled: countable, method: 'sum', dimension: 'member' },
+        level: 1,
+        parentKey: '',
         sort: sort,
       },
       extra || {}
     )
   }
+  const group = function (fieldKey, label, sort) {
+    return mk(fieldKey, label, 'group', sort)
+  }
+  const child = function (fieldKey, label, parentKey, sort, extra) {
+    return mk(fieldKey, label, 'integer', sort, Object.assign({ level: 2, parentKey: parentKey }, extra || {}))
+  }
+  const ACQUISITION = 'customer_acquisition'
+  const RECEPTION = 'customer_reception'
   return [
-    mk('system_input', '系统录入数量', 'integer', 1),
-    mk('online_media', '线上媒体获客', 'integer', 2),
-    mk('douyin', '抖音', 'integer', 3),
-    mk('video_channel', '视频号', 'integer', 4),
-    mk('wechat_coupon', '微信朋友券', 'integer', 5),
-    mk('other_media', '其他媒体', 'integer', 6),
-    mk('offline_self', '线下自拓', 'integer', 7),
-    mk('reception_visit', '接待自上', 'integer', 8),
-    mk('invite_visit', '邀约到访', 'integer', 9),
-    mk('wechat_friends', '微信好友数量', 'integer', 10, { unit: '个' }),
-    mk('customer_profile', '客户描摹', 'textarea', 11, { required: true, placeholder: '记录重点客户情况、意向与跟进动作' }),
+    mk('system_input', '系统录入客户组', 'integer', 1),
+    group(ACQUISITION, '客户获取路径', 2),
+    child('offline_self', '线下自拓', ACQUISITION, 3, { analysisCategory: '客户获取路径' }),
+    child('douyin', '抖音获客', ACQUISITION, 4, { analysisCategory: '客户获取路径' }),
+    child('video_channel', '视频号获客', ACQUISITION, 5, { analysisCategory: '客户获取路径' }),
+    child('other_media', '其他媒体', ACQUISITION, 6, { analysisCategory: '客户获取路径' }),
+    child('friend_referral', '朋友转介', ACQUISITION, 7, { analysisCategory: '客户获取路径' }),
+    group(RECEPTION, '客户接待数', 8),
+    child('invite_visit', '邀约到访', RECEPTION, 9, { analysisCategory: '客户接待数' }),
+    child('walkin_visit', '自上到访', RECEPTION, 10, { analysisCategory: '客户接待数' }),
+    child('deal_customer', '成交客户', RECEPTION, 11, { analysisCategory: '客户接待数' }),
+    child('deal_house', '成交房源', RECEPTION, 12, { analysisCategory: '客户接待数' }),
+    mk('wechat_friends', '微信好友数量', 'integer', 13, { unit: '个' }),
+    mk('customer_profile', '客户描摹', 'textarea', 14, { required: true, placeholder: '记录重点客户情况、意向与跟进动作' }),
   ]
 }
 
@@ -114,6 +135,8 @@ function emptyField(sort) {
     optionsText: '',
     validation: { min: '', max: '', pattern: '' },
     aggregate: { enabled: false, method: 'sum', dimension: 'member' },
+    level: 1,
+    parentKey: '',
     sort: sort,
   }
 }
@@ -124,6 +147,9 @@ function decorateField(f) {
   out.typeLabel = typeLabel(f.type)
   out.statType = statType
   out.statTypeLabel = STAT_TYPE_TEXT[statType]
+  out.level = f.level === 2 ? 2 : 1
+  out.parentKey = f.parentKey || ''
+  out.levelLabel = out.level === 2 ? '二级' : '一级'
   out.analysisCategory = f.analysisCategory || ''
   out.optionsText = (f.options || []).join('，')
   out.validation = f.validation || {}
@@ -151,6 +177,7 @@ Page({
     fields: [],
     expandedIndex: -1,
     typeOptions: TYPE_LABELS,
+    levelOptions: LEVEL_OPTIONS,
     statTypeOptions: STAT_TYPE_LABELS,
     scopeOptions: SCOPE_LABELS,
     scopeType: 'all',
@@ -159,6 +186,7 @@ Page({
     memberOptions: [],
     memberChecks: {},
     saving: false,
+    showAdvanced: false,
   },
 
   scopeTypeValue: 'all',
@@ -184,7 +212,7 @@ Page({
     try {
       const ctx = await session.loadContext()
       if (!ctx.member || !ctx.team) {
-        wx.switchTab({ url: '/pages/index/index' })
+        wx.navigateTo({ url: '/pages/report/report' })
         return
       }
       if (!session.isManager(ctx.member)) {
@@ -237,7 +265,7 @@ Page({
         loading: false,
         isNew: true,
         name: '地产日报模板',
-        description: '系统录入 / 线上媒体获客 / 线下自拓 / 接待自上 / 邀约到访 / 微信好友 / 客户描摹',
+        description: '一级：系统录入客户组 / 客户获取路径 / 客户接待数 / 微信好友数量 / 客户描摹；二级：线下自拓、抖音获客、视频号获客、其他媒体、朋友转介 / 邀约到访、自上到访、成交客户、成交房源',
         entryMode: 'single',
         entryModeLabel: '单条',
         effectiveFrom: '',
@@ -303,6 +331,10 @@ Page({
   },
 
   // ---------- 基础信息 ----------
+  toggleAdvanced: function () {
+    this.setData({ showAdvanced: !this.data.showAdvanced })
+  },
+
   onName: function (e) {
     this.setData({ name: e.detail.value })
   },
@@ -417,6 +449,15 @@ Page({
     this.patchField(idx, { type: opt.value, typeLabel: opt.label })
   },
 
+  onFieldLevel: function (e) {
+    const level = Number(e.detail.value) === 1 ? 1 : 2
+    this.patchField(Number(e.currentTarget.dataset.idx), { level: level, levelLabel: LEVEL_OPTIONS[level - 1] })
+  },
+
+  onFieldParent: function (e) {
+    this.patchField(Number(e.currentTarget.dataset.idx), { parentKey: e.detail.value.trim() })
+  },
+
   onFieldRequired: function (e) {
     this.patchField(Number(e.currentTarget.dataset.idx), { required: e.detail.value })
   },
@@ -502,6 +543,8 @@ Page({
         description: (f.description || '').trim(),
         analysisCategory: (f.analysisCategory || '').trim(),
         statType: statType,
+        level: f.level === 2 ? 2 : 1,
+        parentKey: f.parentKey || '',
         options: f.type === 'select' || f.type === 'multiselect' ? f.options : [],
         validation: {
           min: f.validation && f.validation.min !== '' ? Number(f.validation.min) : null,

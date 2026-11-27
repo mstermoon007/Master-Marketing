@@ -23,7 +23,7 @@
 ## 架构
 
 ```
-微信小程序（13 个页面 + dynamic-form 组件）
+微信小程序（15 个页面：功能介绍 / 登录注册 / 填报 / 记录 / 我的 / 团队 / 8 个管理页 / Web 登录确认，含 dynamic-form 组件）
    │  utils/store.js    业务动作收敛为 action + payload
    │  utils/http.js     wx.request + Authorization: Bearer <JWT>
    ▼

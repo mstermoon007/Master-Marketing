@@ -17,7 +17,7 @@ Page({
     try {
       const ctx = await session.loadContext()
       if (!ctx.member || !ctx.team) {
-        wx.switchTab({ url: '/pages/index/index' })
+        wx.navigateTo({ url: '/pages/report/report' })
         return
       }
       if (!session.isManager(ctx.member)) {

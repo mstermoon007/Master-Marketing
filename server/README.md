@@ -1,7 +1,7 @@
 # 报数机器人AI · 服务端部署说明
 
 自有服务端（Python 3 + FastAPI + MySQL 8），替代原微信云开发云函数。
-对外保持同一套 `action + payload` 契约，小程序端 13 个页面共用同一套 action。
+对外保持同一套 `action + payload` 契约，小程序端 15 个页面共用同一套 action。
 
 > 项目总览见 [`../README.md`](../README.md)，完整接口/数据表/回归清单见 [`../docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md)。
 > 本文件只讲**服务端部署与运维**，接口与字段约定以开发文档为准。

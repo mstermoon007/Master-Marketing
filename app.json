@@ -1,6 +1,8 @@
 {
   "pages": [
     "pages/index/index",
+    "pages/auth/auth",
+    "pages/report/report",
     "pages/records/records",
     "pages/profile/profile",
     "pages/team/team",

@@ -47,6 +47,6 @@ Page({
   },
 
   backHome: function () {
-    wx.switchTab({ url: '/pages/index/index' })
+    wx.navigateTo({ url: '/pages/report/report' })
   },
 })

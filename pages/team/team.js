@@ -39,7 +39,7 @@ Page({
     try {
       const ctx = await session.loadContext(true)
       if (!ctx.uid) {
-        wx.switchTab({ url: '/pages/index/index' })
+        wx.navigateTo({ url: '/pages/report/report' })
         return
       }
       const spaces = await store.listMyWorkspaces()
@@ -98,7 +98,7 @@ Page({
       })
       wx.showToast({ title: '已切换团队', icon: 'success' })
       setTimeout(function () {
-        wx.switchTab({ url: '/pages/index/index' })
+        wx.navigateTo({ url: '/pages/report/report' })
       }, 600)
     } catch (err) {
       this.setData({ errorText: err.message || '切换失败' })
@@ -142,7 +142,7 @@ Page({
       store.logAction(res.team.team_id, 'team_create', 'teams', res.team.team_id, { name: name })
       wx.showToast({ title: '团队已创建', icon: 'success' })
       setTimeout(function () {
-        wx.switchTab({ url: '/pages/index/index' })
+        wx.navigateTo({ url: '/pages/report/report' })
       }, 800)
     } catch (e) {
       this.setData({ errorText: e.message || '创建失败' })
@@ -165,7 +165,7 @@ Page({
       else await session.switchSpace(res.workspace.id)
       wx.showToast({ title: '工作空间已创建', icon: 'success' })
       setTimeout(function () {
-        wx.switchTab({ url: '/pages/index/index' })
+        wx.navigateTo({ url: '/pages/report/report' })
       }, 800)
     } catch (e) {
       this.setData({ errorText: e.message || '创建失败' })
@@ -193,7 +193,7 @@ Page({
       store.logAction(code, 'member_join', 'members', session.currentUid(), { name: myName })
       wx.showToast({ title: '已加入 ' + team.name, icon: 'success' })
       setTimeout(function () {
-        wx.switchTab({ url: '/pages/index/index' })
+        wx.navigateTo({ url: '/pages/report/report' })
       }, 800)
     } catch (e) {
       this.setData({ errorText: e.message || '加入失败' })

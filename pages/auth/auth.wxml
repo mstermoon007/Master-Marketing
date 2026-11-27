@@ -1,0 +1,32 @@
+<view class="auth">
+  <view wx:if="{{checking}}" class="empty state-tip">正在检查登录状态…</view>
+
+  <block wx:else>
+    <view class="auth-hero">
+      <view class="auth-title">登录 / 注册</view>
+      <view class="auth-desc">使用微信登录，即可开始团队日报填报</view>
+    </view>
+
+    <view class="auth-card">
+      <block wx:if="{{signedIn && joinedTeam}}">
+        <view class="status-line">当前已登录并加入团队</view>
+        <button class="primary-btn" bindtap="goReport">进入今日填报</button>
+        <button class="ghost-btn" bindtap="goTeam">切换 / 管理团队</button>
+      </block>
+
+      <block wx:elif="{{signedIn}}">
+        <view class="status-line">已登录，还未加入团队</view>
+        <view class="status-desc">创建团队，或使用邀请码加入已有团队</view>
+        <button class="primary-btn" bindtap="goTeam">注册团队</button>
+      </block>
+
+      <block wx:else>
+        <button class="primary-btn" bindtap="onWechatLogin" loading="{{busy}}" disabled="{{busy}}">微信一键登录</button>
+        <button class="ghost-btn" bindtap="goRegister" disabled="{{busy}}">注册团队 / 加入团队</button>
+        <view class="auth-hint">首次登录后将引导创建团队或输入邀请码，无需单独注册账号</view>
+      </block>
+
+      <view wx:if="{{errorText}}" class="error-text">{{errorText}}</view>
+    </view>
+  </block>
+</view>

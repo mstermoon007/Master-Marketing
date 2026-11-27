@@ -13,47 +13,52 @@
         <text class="form-label">模板名称</text>
         <input class="input" value="{{name}}" placeholder="如：销售日报模板" bindinput="onName" />
       </view>
-      <view class="form-line">
-        <text class="form-label">描述（可选）</text>
-        <input class="input" value="{{description}}" placeholder="模板用途说明" bindinput="onDescription" />
+      <view class="advanced-toggle" bindtap="toggleAdvanced">
+        <text>{{showAdvanced ? '收起高级设置' : '高级设置：录入模式 / 生效时间 / 下发范围 ›'}}</text>
       </view>
-      <view class="form-line">
-        <text class="form-label">录入模式</text>
-        <picker mode="selector" range="{{['单条', '可重复多行']}}" bindchange="onEntryMode">
-          <view class="picker-box"><text>{{entryModeLabel}}</text><text class="arrow">›</text></view>
-        </picker>
-      </view>
-      <view class="form-line">
-        <text class="form-label">生效时间（发布后开始生效的日期）</text>
-        <picker mode="date" value="{{effectiveFrom || today}}" bindchange="onEffectiveFrom">
-          <view class="picker-box"><text>{{effectiveFrom || today}}</text><text class="arrow">›</text></view>
-        </picker>
-      </view>
-      <view class="form-line">
-        <text class="form-label">下发范围</text>
-        <picker mode="selector" range="{{scopeOptions}}" bindchange="onScopeType">
-          <view class="picker-box"><text>{{scopeTypeLabel}}</text><text class="arrow">›</text></view>
-        </picker>
-      </view>
-
-      <block wx:if="{{scopeType === 'roles'}}">
-        <view class="scope-block">
-          <checkbox-group bindchange="onRoleCheck">
-            <label class="scope-check"><checkbox value="member" checked="{{scopeRoleChecks.member}}" />普通成员</label>
-            <label class="scope-check"><checkbox value="manager" checked="{{scopeRoleChecks.manager}}" />管理员</label>
-            <label class="scope-check"><checkbox value="owner" checked="{{scopeRoleChecks.owner}}" />负责人</label>
-          </checkbox-group>
+      <block wx:if="{{showAdvanced}}">
+        <view class="form-line">
+          <text class="form-label">描述（可选）</text>
+          <input class="input" value="{{description}}" placeholder="模板用途说明" bindinput="onDescription" />
         </view>
-      </block>
+        <view class="form-line">
+          <text class="form-label">录入模式</text>
+          <picker mode="selector" range="{{['单条', '可重复多行']}}" bindchange="onEntryMode">
+            <view class="picker-box"><text>{{entryModeLabel}}</text><text class="arrow">›</text></view>
+          </picker>
+        </view>
+        <view class="form-line">
+          <text class="form-label">生效时间（发布后开始生效的日期）</text>
+          <picker mode="date" value="{{effectiveFrom || today}}" bindchange="onEffectiveFrom">
+            <view class="picker-box"><text>{{effectiveFrom || today}}</text><text class="arrow">›</text></view>
+          </picker>
+        </view>
+        <view class="form-line">
+          <text class="form-label">下发范围</text>
+          <picker mode="selector" range="{{scopeOptions}}" bindchange="onScopeType">
+            <view class="picker-box"><text>{{scopeTypeLabel}}</text><text class="arrow">›</text></view>
+          </picker>
+        </view>
 
-      <block wx:if="{{scopeType === 'members'}}">
-        <view class="scope-block">
-          <view class="scope-member" wx:for="{{memberOptions}}" wx:key="userId" wx:for-index="mIdx">
-            <text>{{item.name}}</text>
-            <switch checked="{{memberChecks[item.userId]}}" data-idx="{{mIdx}}" bindchange="onMemberToggle" color="#008c8c" />
+        <block wx:if="{{scopeType === 'roles'}}">
+          <view class="scope-block">
+            <checkbox-group bindchange="onRoleCheck">
+              <label class="scope-check"><checkbox value="member" checked="{{scopeRoleChecks.member}}" />普通成员</label>
+              <label class="scope-check"><checkbox value="manager" checked="{{scopeRoleChecks.manager}}" />管理员</label>
+              <label class="scope-check"><checkbox value="owner" checked="{{scopeRoleChecks.owner}}" />负责人</label>
+            </checkbox-group>
           </view>
-          <view wx:if="{{memberOptions.length === 0}}" class="empty">团队暂无成员</view>
-        </view>
+        </block>
+
+        <block wx:if="{{scopeType === 'members'}}">
+          <view class="scope-block">
+            <view class="scope-member" wx:for="{{memberOptions}}" wx:key="userId" wx:for-index="mIdx">
+              <text>{{item.name}}</text>
+              <switch checked="{{memberChecks[item.userId]}}" data-idx="{{mIdx}}" bindchange="onMemberToggle" color="#008c8c" />
+            </view>
+            <view wx:if="{{memberOptions.length === 0}}" class="empty">团队暂无成员</view>
+          </view>
+        </block>
       </block>
     </view>
 
@@ -64,6 +69,7 @@
         <view class="field-head" data-idx="{{fIdx}}" bindtap="toggleField">
           <text class="field-sort">{{fIdx + 1}}. {{f.label || '未命名字段'}}</text>
           <view class="field-head-right">
+            <text class="tag tag-brand" wx:if="{{f.levelLabel}}">{{f.levelLabel}}</text>
             <text class="tag tag-gray">{{f.typeLabel}}</text>
             <text class="tag tag-brand" wx:if="{{f.statType !== 'none'}}">统计·{{f.statTypeLabel}}</text>
             <text class="field-expand">{{expandedIndex === fIdx ? '收起' : '展开'}}</text>
@@ -74,14 +80,6 @@
           <view class="form-line">
             <text class="form-label">字段标签</text>
             <input class="input" value="{{f.label}}" placeholder="如：成交金额" data-idx="{{fIdx}}" bindinput="onFieldLabel" />
-          </view>
-          <view class="form-line">
-            <text class="form-label">字段标识 fieldKey（发布后不可改语义）</text>
-            <input class="input" value="{{f.fieldKey}}" data-idx="{{fIdx}}" bindinput="onFieldKey" />
-          </view>
-          <view class="form-line">
-            <text class="form-label">填写说明（可选，显示给填报人）</text>
-            <input class="input" value="{{f.description}}" placeholder="如：只填正整数，含到访未成交" data-idx="{{fIdx}}" bindinput="onFieldDesc" />
           </view>
           <view class="form-two">
             <view class="form-line">
@@ -95,40 +93,63 @@
               <switch checked="{{f.required}}" data-idx="{{fIdx}}" bindchange="onFieldRequired" color="#008c8c" />
             </view>
           </view>
-          <view class="form-line" wx:if="{{f.type === 'select' || f.type === 'multiselect'}}">
-            <text class="form-label">选项（用逗号分隔）</text>
-            <input class="input" value="{{f.optionsText}}" placeholder="拜访，成交，交付，线索" data-idx="{{fIdx}}" bindinput="onFieldOptions" />
+          <view class="form-line">
+            <text class="form-label">单位（可选）</text>
+            <input class="input" value="{{f.unit}}" placeholder="如：元" data-idx="{{fIdx}}" bindinput="onFieldUnit" />
           </view>
-          <view class="form-two" wx:if="{{f.type === 'integer' || f.type === 'decimal' || f.type === 'money'}}">
+          <view class="advanced-toggle field-advanced-toggle" bindtap="toggleAdvanced">
+            <text>{{showAdvanced ? '收起字段高级设置' : '字段高级设置：标识 / 层级 / 统计 ›'}}</text>
+          </view>
+          <block wx:if="{{showAdvanced}}">
             <view class="form-line">
-              <text class="form-label">最小值</text>
-              <input class="input" type="number" value="{{f.validation.min}}" data-idx="{{fIdx}}" bindinput="onFieldMin" />
+              <text class="form-label">字段标识 fieldKey（发布后不可改语义）</text>
+              <input class="input" value="{{f.fieldKey}}" data-idx="{{fIdx}}" bindinput="onFieldKey" />
             </view>
             <view class="form-line">
-              <text class="form-label">最大值</text>
-              <input class="input" type="number" value="{{f.validation.max}}" data-idx="{{fIdx}}" bindinput="onFieldMax" />
+              <text class="form-label">填写说明（可选，显示给填报人）</text>
+              <input class="input" value="{{f.description}}" placeholder="如：只填正整数，含到访未成交" data-idx="{{fIdx}}" bindinput="onFieldDesc" />
             </view>
-          </view>
-          <view class="form-two">
-            <view class="form-line">
-              <text class="form-label">单位（可选）</text>
-              <input class="input" value="{{f.unit}}" placeholder="如：元" data-idx="{{fIdx}}" bindinput="onFieldUnit" />
+            <view class="form-two">
+              <view class="form-line">
+                <text class="form-label">数据层级</text>
+                <picker mode="selector" range="{{levelOptions}}" data-idx="{{fIdx}}" bindchange="onFieldLevel">
+                  <view class="picker-box"><text>{{f.levelLabel || '一级'}}</text><text class="arrow">›</text></view>
+                </picker>
+              </view>
+              <view class="form-line" wx:if="{{f.level === 2}}">
+                <text class="form-label">所属一级分组 fieldKey</text>
+                <input class="input" value="{{f.parentKey}}" placeholder="如 customer_acquisition" data-idx="{{fIdx}}" bindinput="onFieldParent" />
+              </view>
+            </view>
+            <view class="form-line" wx:if="{{f.type === 'select' || f.type === 'multiselect'}}">
+              <text class="form-label">选项（用逗号分隔）</text>
+              <input class="input" value="{{f.optionsText}}" placeholder="拜访，成交，交付，线索" data-idx="{{fIdx}}" bindinput="onFieldOptions" />
+            </view>
+            <view class="form-two" wx:if="{{f.type === 'integer' || f.type === 'decimal' || f.type === 'money'}}">
+              <view class="form-line">
+                <text class="form-label">最小值</text>
+                <input class="input" type="number" value="{{f.validation.min}}" data-idx="{{fIdx}}" bindinput="onFieldMin" />
+              </view>
+              <view class="form-line">
+                <text class="form-label">最大值</text>
+                <input class="input" type="number" value="{{f.validation.max}}" data-idx="{{fIdx}}" bindinput="onFieldMax" />
+              </view>
             </view>
             <view class="form-line">
               <text class="form-label">分析分类（可选）</text>
               <input class="input" value="{{f.analysisCategory}}" placeholder="如：获客 / 成交" data-idx="{{fIdx}}" bindinput="onFieldCategory" />
             </view>
-          </view>
-          <view class="form-line">
-            <text class="form-label">统计方式（分析口径）</text>
-            <picker mode="selector" range="{{statTypeOptions}}" data-idx="{{fIdx}}" bindchange="onFieldStatType">
-              <view class="picker-box"><text>{{f.statTypeLabel}}</text><text class="arrow">›</text></view>
-            </picker>
-          </view>
-          <view class="form-line">
-            <text class="form-label">占位提示（可选）</text>
-            <input class="input" value="{{f.placeholder}}" data-idx="{{fIdx}}" bindinput="onFieldPlaceholder" />
-          </view>
+            <view class="form-line">
+              <text class="form-label">统计方式（分析口径）</text>
+              <picker mode="selector" range="{{statTypeOptions}}" data-idx="{{fIdx}}" bindchange="onFieldStatType">
+                <view class="picker-box"><text>{{f.statTypeLabel}}</text><text class="arrow">›</text></view>
+              </picker>
+            </view>
+            <view class="form-line">
+              <text class="form-label">占位提示（可选）</text>
+              <input class="input" value="{{f.placeholder}}" data-idx="{{fIdx}}" bindinput="onFieldPlaceholder" />
+            </view>
+          </block>
           <view class="field-ops">
             <text class="act" data-idx="{{fIdx}}" data-dir="up" catchtap="moveField">上移</text>
             <text class="act" data-idx="{{fIdx}}" data-dir="down" catchtap="moveField">下移</text>
@@ -143,6 +164,6 @@
     <button class="btn-primary" bindtap="onSaveAndPublish" loading="{{saving}}" disabled="{{saving}}">保存并发布（立即生效）</button>
     <button class="btn-ghost draft-save-btn" bindtap="onSave" disabled="{{saving}}">仅保存草稿</button>
     <view class="section-gap"></view>
-    <text class="weak">发布后成员端下一次打开即按新模板填写；已提交的历史数据不受影响。fieldKey 发布后不可改语义，调整字段请通过发布新版本完成。</text>
+    <text class="weak">发布后成员端下一次打开即按新模板填写，已提交的历史数据不受影响。</text>
   </block>
 </view>

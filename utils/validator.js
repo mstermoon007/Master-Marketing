@@ -17,6 +17,7 @@ function validateRow(values, fields) {
   const errors = {}
   for (let i = 0; i < fields.length; i++) {
     const f = fields[i]
+    if (f.type === 'group') continue
     const v = values[f.fieldKey]
     const empty = v === undefined || v === null || v === '' || (Array.isArray(v) && v.length === 0)
     if (f.required && empty) {

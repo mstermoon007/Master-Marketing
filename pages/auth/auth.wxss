@@ -1,0 +1,99 @@
+.auth {
+  min-height: 100vh;
+  background: var(--cyan-white);
+  padding: 0 40rpx;
+  box-sizing: border-box;
+}
+
+.state-tip {
+  padding-top: 200rpx;
+}
+
+.auth-hero {
+  padding: 96rpx 16rpx 48rpx;
+}
+
+.auth-title {
+  color: var(--text);
+  font-size: 46rpx;
+  font-weight: 800;
+}
+
+.auth-desc {
+  color: var(--text-sub);
+  font-size: 26rpx;
+  margin-top: 14rpx;
+}
+
+.auth-card {
+  background: var(--card);
+  border-radius: 28rpx;
+  padding: 40rpx 32rpx;
+  box-shadow: 0 12rpx 36rpx rgba(0, 140, 140, 0.12);
+}
+
+.status-line {
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-bottom: 12rpx;
+}
+
+.status-desc {
+  color: var(--text-sub);
+  font-size: 24rpx;
+  margin-bottom: 32rpx;
+}
+
+.primary-btn {
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 44rpx;
+  background: #008c8c;
+  color: #ffffff;
+  font-size: 30rpx;
+  font-weight: 600;
+  box-shadow: 0 8rpx 24rpx rgba(0, 140, 140, 0.24);
+  margin-bottom: 20rpx;
+}
+
+.primary-btn::after {
+  border: none;
+}
+
+.primary-btn[disabled] {
+  color: #ffffff;
+  opacity: 0.6;
+}
+
+.ghost-btn {
+  width: 100%;
+  box-sizing: border-box;
+  border: none;
+  border-radius: 44rpx;
+  background: var(--brand-weak);
+  color: var(--brand);
+  font-size: 28rpx;
+}
+
+.ghost-btn::after {
+  border: none;
+}
+
+.ghost-btn[disabled] {
+  opacity: 0.6;
+}
+
+.auth-hint {
+  color: var(--text-weak);
+  font-size: 22rpx;
+  line-height: 1.6;
+  margin-top: 28rpx;
+}
+
+.error-text {
+  color: var(--danger);
+  font-size: 24rpx;
+  text-align: center;
+  margin-top: 20rpx;
+}

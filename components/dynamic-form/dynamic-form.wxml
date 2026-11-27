@@ -8,20 +8,26 @@
     </view>
 
     <block wx:for="{{fields}}" wx:key="fieldKey" wx:for-item="f" wx:for-index="fIndex">
-      <view class="df-field">
-        <view class="df-label-line">
-          <text class="df-label">{{f.label}}</text>
-          <text class="df-required" wx:if="{{f.required}}">*</text>
-          <text class="df-unit" wx:if="{{f.unit}}">（{{f.unit}}）</text>
+      <view wx:if="{{f.type === 'group'}}" class="df-group">
+        <view class="df-group-head">
+          <text class="df-group-title">{{f.label}}</text>
+          <text class="df-group-total" wx:if="{{row.groupTotals[f.fieldKey]}}">合计 {{row.groupTotals[f.fieldKey].text}}</text>
         </view>
-        <text class="df-desc" wx:if="{{f.descText}}">{{f.descText}}</text>
-
+      </view>
+      <view wx:else class="df-field {{f.level === 2 ? 'df-field-l2' : ''}}">
+        <view class="df-field-row">
+          <view class="df-label-line">
+            <text class="df-label">{{f.label}}</text>
+            <text class="df-required" wx:if="{{f.required}}">*</text>
+            <text class="df-unit" wx:if="{{f.unit}}">（{{f.unit}}）</text>
+          </view>
+          <view class="df-control">
         <!-- 文本 -->
         <input
           wx:if="{{f.type === 'text'}}"
           class="df-input"
           value="{{row.values[f.fieldKey]}}"
-          placeholder="{{f.placeholder || '请输入' + f.label}}"
+          placeholder="{{f.placeholderText}}" placeholder-class="df-placeholder"
           disabled="{{disabled}}"
           data-row="{{row.rowId}}"
           data-key="{{f.fieldKey}}"
@@ -33,7 +39,7 @@
           wx:elif="{{f.type === 'textarea'}}"
           class="df-textarea"
           value="{{row.values[f.fieldKey]}}"
-          placeholder="{{f.placeholder || '请输入' + f.label}}"
+          placeholder="{{f.placeholderText}}" placeholder-class="df-textarea-placeholder"
           disabled="{{disabled}}"
           auto-height
           maxlength="500"
@@ -48,7 +54,7 @@
           class="df-input"
           type="number"
           value="{{row.values[f.fieldKey]}}"
-          placeholder="{{f.placeholder || '请输入' + f.label}}"
+          placeholder="{{f.placeholderText}}" placeholder-class="df-placeholder"
           disabled="{{disabled}}"
           data-row="{{row.rowId}}"
           data-key="{{f.fieldKey}}"
@@ -61,7 +67,7 @@
           class="df-input"
           type="digit"
           value="{{row.values[f.fieldKey]}}"
-          placeholder="{{f.placeholder || '请输入' + f.label}}"
+          placeholder="{{f.placeholderText}}" placeholder-class="df-placeholder"
           disabled="{{disabled}}"
           data-row="{{row.rowId}}"
           data-key="{{f.fieldKey}}"
@@ -80,7 +86,7 @@
           bindchange="onSelect"
         >
           <view class="df-picker {{row.values[f.fieldKey] ? '' : 'df-picker-empty'}}">
-            <text>{{row.values[f.fieldKey] || ('请选择' + f.label)}}</text>
+            <text class="df-picker-text">{{row.values[f.fieldKey] || ('请选择' + f.label)}}</text>
             <text class="df-arrow">›</text>
           </view>
         </picker>
@@ -109,12 +115,14 @@
           bindchange="onDate"
         >
           <view class="df-picker {{row.values[f.fieldKey] ? '' : 'df-picker-empty'}}">
-            <text>{{row.values[f.fieldKey] || ('请选择' + f.label)}}</text>
+            <text class="df-picker-text">{{row.values[f.fieldKey] || ('请选择' + f.label)}}</text>
             <text class="df-arrow">›</text>
           </view>
         </picker>
 
-        <!-- 数值范围提示（仅数字字段有 rangeText） -->
+          </view>
+        </view>
+        <text class="df-desc" wx:if="{{f.descText}}">{{f.descText}}</text>
         <text class="df-range" wx:if="{{f.rangeText}}">{{f.rangeText}}</text>
       </view>
     </block>

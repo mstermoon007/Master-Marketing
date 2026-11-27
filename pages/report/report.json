@@ -1,0 +1,8 @@
+{
+  "navigationBarTitleText": "今日填报",
+  "enablePullDownRefresh": true,
+  "backgroundTextStyle": "dark",
+  "usingComponents": {
+    "dynamic-form": "/components/dynamic-form/dynamic-form"
+  }
+}

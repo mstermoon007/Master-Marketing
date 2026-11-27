@@ -27,19 +27,66 @@
   border-radius: 999rpx;
 }
 
+.df-group {
+  margin: 12rpx 0 14rpx;
+  padding: 12rpx 16rpx;
+  background: var(--brand-weak, #eef4ff);
+  border-left: 6rpx solid var(--brand, #4a7cf7);
+  border-radius: 8rpx;
+}
+
+.df-group-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  color: var(--brand, #4a7cf7);
+}
+
+.df-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.df-group-total {
+  font-size: 24rpx;
+  color: var(--text-sub, #666);
+}
+
 .df-field {
-  margin-bottom: 24rpx;
+  margin-bottom: 16rpx;
+}
+
+.df-field-row {
+  display: flex;
+  align-items: center;
+  gap: 10rpx;
+}
+
+.df-field-l2 {
+  margin-left: 24rpx;
+  padding-left: 18rpx;
+  border-left: 2rpx solid var(--line, #e5e9ec);
 }
 
 .df-label-line {
   display: flex;
   align-items: baseline;
-  margin-bottom: 10rpx;
+  flex: 0 0 auto;
+  max-width: 36%;
+  min-width: 0;
+}
+
+.df-control {
+  flex: 1;
+  min-width: 0;
 }
 
 .df-label {
   font-size: 26rpx;
   color: var(--text-sub);
+  white-space: normal;
+  word-break: break-all;
+  line-height: 1.3;
 }
 
 .df-required {
@@ -52,6 +99,7 @@
   color: var(--text-weak);
   font-size: 22rpx;
   margin-left: 8rpx;
+  white-space: nowrap;
 }
 
 .df-desc {
@@ -59,23 +107,33 @@
   color: var(--text-weak);
   font-size: 22rpx;
   line-height: 1.5;
-  margin-bottom: 10rpx;
+  margin-top: 8rpx;
 }
 
 .df-range {
   display: block;
   color: var(--text-weak);
   font-size: 22rpx;
-  margin-top: 8rpx;
+  margin-top: 6rpx;
 }
 
 .df-input {
   background: var(--cyan-white, #edfaf8);
   border-radius: 12rpx;
-  padding: 18rpx 22rpx;
-  font-size: 28rpx;
+  padding: 12rpx 14rpx;
+  font-size: 24rpx;
   width: 100%;
   box-sizing: border-box;
+}
+
+.df-placeholder {
+  font-size: 24rpx;
+  color: var(--text-weak, #999);
+}
+
+.df-textarea-placeholder {
+  font-size: 28rpx;
+  color: var(--text-weak, #999);
 }
 
 .df-textarea {
@@ -96,6 +154,12 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+}
+
+.df-picker-text {
+  min-width: 0;
+  white-space: normal;
+  word-break: break-all;
 }
 
 .df-picker-empty {

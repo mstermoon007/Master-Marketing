@@ -95,12 +95,20 @@ Page({
     wx.navigateTo({ url: '/pages/admin/dashboard/dashboard' })
   },
 
+  goTasks: function () {
+    wx.navigateTo({ url: '/pages/admin/tasks/tasks' })
+  },
+
   goTemplates: function () {
     wx.navigateTo({ url: '/pages/admin/templates/templates' })
   },
 
   goReports: function () {
     wx.navigateTo({ url: '/pages/admin/reports/reports' })
+  },
+
+  goAnalysis: function () {
+    wx.navigateTo({ url: '/pages/admin/analysis/analysis' })
   },
 
   goMembers: function () {
@@ -112,7 +120,11 @@ Page({
   },
 
   backHome: function () {
-    wx.switchTab({ url: '/pages/index/index' })
+    wx.navigateTo({ url: '/pages/auth/auth' })
+  },
+
+  goReport: function () {
+    wx.navigateTo({ url: '/pages/report/report' })
   },
 
   doSignOut: async function () {
