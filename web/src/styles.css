@@ -1,8 +1,23 @@
 :root {
+  --el-color-primary: #008c8c;
+  --el-color-primary-light-3: #33a5a5;
+  --el-color-primary-light-5: #66bcbc;
+  --el-color-primary-light-7: #99d2d2;
+  --el-color-primary-light-8: #b3dcdc;
+  --el-color-primary-light-9: #e6f7f5;
+  --el-color-primary-dark-2: #006f70;
+  --el-bg-color-page: #eef8f5;
+  --el-text-color-primary: #16332f;
+  --el-text-color-regular: #5f7470;
+  --el-border-color-light: #dcece8;
+  --app-bg: linear-gradient(155deg, #e5f6f2 0%, #f7fbfa 46%, #fdf3ec 100%);
+  --glass-bg: rgba(255, 255, 255, 0.76);
+  --glass-strong: rgba(255, 255, 255, 0.88);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-shadow: 0 12px 36px rgba(0, 92, 92, 0.08);
   font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC',
     'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
-  color: #1f2d3d;
-  background: #f5f7fa;
+  color: #16332f;
 }
 
 html,
@@ -12,12 +27,24 @@ body,
   margin: 0;
 }
 
+body {
+  background: var(--app-bg);
+  background-attachment: fixed;
+}
+
 .page {
   padding: 20px 24px 32px;
 }
 
 .page-card {
   margin-bottom: 16px;
+  background: var(--glass-bg);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--glass-border);
+  border-radius: 16px;
+  box-shadow: var(--glass-shadow);
+  overflow: hidden;
 }
 
 .toolbar {
@@ -29,5 +56,5 @@ body,
 }
 
 .muted {
-  color: #8a94a6;
+  color: #8fa39f;
 }

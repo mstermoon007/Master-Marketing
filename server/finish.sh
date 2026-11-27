@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 报数机器人AI · 静态验证（只验证，不修改任何文件）
+# 报数机器人AI · 静态验证（不修改源码文件，仅生成工具缓存）
 #
 # 用法（在项目根目录执行；其它目录执行也可以，脚本会自行 cd 到项目根）：
 #   bash server/finish.sh
@@ -111,7 +111,7 @@ echo "=== 验证 6/8 首次启动配置自检（仅提示，不算失败）==="
 if [ ! -f server/.env ]; then
   echo "  [待办] server/.env 尚未创建 → cp server/.env.example server/.env 并填 AppID/AppSecret/JWT_SECRET/MySQL"
 fi
-if grep -q 'api.example.com' utils/config.js 2>/dev/null; then
+if grep -q 'example\.com' utils/config.js 2>/dev/null; then
   echo "  [待办] utils/config.js 的 BASE_URL 仍是占位域名 → 上线前替换为已备案 HTTPS 域名"
 fi
 

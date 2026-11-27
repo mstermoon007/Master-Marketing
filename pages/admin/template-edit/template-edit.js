@@ -186,7 +186,8 @@ Page({
     memberOptions: [],
     memberChecks: {},
     saving: false,
-    showAdvanced: false,
+    showTemplateAdvanced: false,
+    showFieldAdvanced: false,
   },
 
   scopeTypeValue: 'all',
@@ -207,10 +208,22 @@ Page({
     }
   },
 
+  goBack: function () {
+    if (getCurrentPages().length > 1) {
+      wx.navigateBack({ delta: 1 })
+    } else {
+      wx.switchTab({ url: '/pages/index/index' })
+    }
+  },
+
   onShow: async function () {
     this.setData({ loading: true, today: dateUtil.today() })
     try {
       const ctx = await session.loadContext()
+      if (!ctx.uid) {
+        wx.navigateTo({ url: '/pages/auth/auth' })
+        return
+      }
       if (!ctx.member || !ctx.team) {
         wx.navigateTo({ url: '/pages/report/report' })
         return
@@ -331,8 +344,12 @@ Page({
   },
 
   // ---------- 基础信息 ----------
-  toggleAdvanced: function () {
-    this.setData({ showAdvanced: !this.data.showAdvanced })
+  toggleTemplateAdvanced: function () {
+    this.setData({ showTemplateAdvanced: !this.data.showTemplateAdvanced })
+  },
+
+  toggleFieldAdvanced: function () {
+    this.setData({ showFieldAdvanced: !this.data.showFieldAdvanced })
   },
 
   onName: function (e) {

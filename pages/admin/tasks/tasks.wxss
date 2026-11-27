@@ -101,7 +101,7 @@
 
 .rate-bar {
   height: 12rpx;
-  background: #eef0f4;
+  background: var(--glass-bg);
   border-radius: 999rpx;
   margin-top: 24rpx;
   overflow: hidden;

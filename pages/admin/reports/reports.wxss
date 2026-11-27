@@ -74,7 +74,7 @@
 
 .bar-track {
   height: 14rpx;
-  background: #eef0f4;
+  background: var(--glass-bg);
   border-radius: 999rpx;
   overflow: hidden;
 }
@@ -114,7 +114,7 @@
 }
 
 .cell {
-  background: #f8fafc;
+  background: var(--glass-bg);
   border-radius: 10rpx;
   padding: 10rpx 20rpx;
   min-width: 140rpx;
@@ -163,7 +163,7 @@
 .trend-bar {
   width: 100%;
   max-width: 56rpx;
-  background: #008c8c;
+  background: var(--brand);
   border-radius: 10rpx 10rpx 4rpx 4rpx;
   min-height: 8rpx;
 }
@@ -210,7 +210,7 @@
 }
 
 .rank-top {
-  background: #008c8c;
+  background: var(--brand);
   color: #fff;
 }
 
@@ -227,14 +227,14 @@
 .rank-track {
   flex: 1;
   height: 18rpx;
-  background: #e7eeec;
+  background: var(--line);
   border-radius: 999rpx;
   overflow: hidden;
 }
 
 .rank-fill {
   height: 100%;
-  background: #008c8c;
+  background: var(--brand);
   border-radius: 999rpx;
 }
 

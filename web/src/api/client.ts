@@ -1,7 +1,7 @@
 import type { WorkspaceBrief } from './types'
+import { TOKEN_KEY } from '../utils/storage'
 
 const BASE = (import.meta.env.VITE_API_BASE || '').replace(/\/$/, '')
-const TOKEN_KEY = 'jinribao_web_token'
 
 export class ApiError extends Error {
   status: number

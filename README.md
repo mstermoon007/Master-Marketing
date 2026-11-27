@@ -4,7 +4,7 @@
 架构为 **微信小程序 + Web 管理后台（Vue 3）+ 自有服务端（Python FastAPI）+ MySQL 8**，不使用微信云开发。
 
 > **项目名称统一为「报数机器人AI」**。已覆盖小程序标题、登录页、开发者工具配置、应用卡配置与全部文档。
-> 仅内部技术标识（`jinribao` 数据库名 / logger / JWT issuer）沿用旧值，不对外展示，改动会牵动已配置的 `.env`，故保留，详见开发文档 §1。
+> 仅内部技术标识（`jinribao` 数据库名 / logger / JWT issuer / Web 本地存储键）沿用旧值，不对外展示，改动会牵动已配置的 `.env` 与浏览器登录态，故保留，详见开发文档 §1。
 
 ## 文档索引
 
@@ -16,7 +16,7 @@
 | [`server/sql/schema.sql`](server/sql/schema.sql) | MySQL 8 建表脚本（18 张表 + 唯一索引） |
 | `CODEBUDDY.md` | **项目开发约定**（IDE 自动加载）：自有服务端架构与强制约束，**保留项，勿删** |
 | `server/tests/` | 契约、鉴权与业务流程单元测试 |
-| `server/finish.sh` | 8 项验证（只验证，不修改/删除任何文件） |
+| `server/finish.sh` | 8 项验证（不修改源码，仅生成工具缓存；不删除任何文件） |
 
 > 口径以 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) §0 为准：产品阶段用 P0–P8，工程质量轮次用 G0–G2，二者不混用。
 

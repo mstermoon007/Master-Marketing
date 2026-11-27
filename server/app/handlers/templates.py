@@ -7,14 +7,12 @@ from .. import db
 from .common import BusinessError, audit, require_manager, require_member
 
 # 客户端可写的列白名单，防止越权字段/主键注入（对应方案 R1）
-_PATCH_COLUMNS = frozenset({
+_WRITABLE_COLUMNS = frozenset({
     "name", "description", "entry_mode", "fields", "scope",
     "effective_from", "version", "status", "template_id", "team_id",
 })
-_DRAFT_COLUMNS = frozenset({
-    "name", "description", "entry_mode", "fields", "scope",
-    "effective_from", "version", "status", "template_id", "team_id",
-})
+_PATCH_COLUMNS = _WRITABLE_COLUMNS
+_DRAFT_COLUMNS = _WRITABLE_COLUMNS
 
 
 def _clean_patch(patch, allowed):

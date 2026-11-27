@@ -2,6 +2,7 @@
   <view wx:if="{{loading}}" class="empty">加载中…</view>
   <view wx:elif="{{denied}}" class="center-page">
     <view class="login-title">无权限</view>
+    <button class="btn-primary" bindtap="goBack">返回</button>
     <text class="sub">仅管理员 / 负责人可管理模板</text>
   </view>
 

@@ -65,7 +65,6 @@ function buildDateView(date, entryExists, noTemplate) {
   const today = dateUtil.today()
   const isBackfill = date !== today
   const short = date.slice(5)
-  const min = dateUtil.minEntryDate(today)
   let statusText
   if (noTemplate) {
     statusText = '当前没有生效的录入模板'
@@ -79,12 +78,8 @@ function buildDateView(date, entryExists, noTemplate) {
   return {
     entryDate: date,
     isBackfill: isBackfill,
-    minEntryDate: min,
     todayText: today,
     weekName: dateUtil.weekName(date),
-    dateLabel: Number(date.slice(5, 7)) + '月' + Number(date.slice(8, 10)) + '日',
-    canPrev: date > min,
-    canNext: date < today,
     statusText: statusText,
     statusTone: noTemplate ? 'muted' : (entryExists ? 'ok' : 'pending'),
     submitLabel: entryExists
@@ -96,8 +91,6 @@ function buildDateView(date, entryExists, noTemplate) {
 Page({
   data: {
     authState: 'checking', // checking | signed-out | ready
-    loggingIn: false,
-    loginError: '',
     needTeam: false,
     noTemplate: false,
     loading: true,
@@ -114,12 +107,8 @@ Page({
     hintText: '',
     todayText: '',
     entryDate: '',
-    minEntryDate: '',
     isBackfill: false,
     weekName: '',
-    dateLabel: '',
-    canPrev: false,
-    canNext: false,
     statusText: '',
     statusTone: '',
     submitLabel: '提交今日成果',
@@ -604,16 +593,8 @@ Page({
     }
   },
 
-  // ---------- 登录 ----------
-  onWechatLogin: async function () {
-    this.setData({ loggingIn: true, loginError: '' })
-    try {
-      await session.login()
-      this.setData({ loggingIn: false })
-      this.onShow()
-    } catch (e) {
-      this.setData({ loggingIn: false, loginError: (e && e.message) || '微信登录失败，请重试' })
-    }
+  goAuth: function () {
+    wx.navigateTo({ url: '/pages/auth/auth' })
   },
 
   goTeam: function () {

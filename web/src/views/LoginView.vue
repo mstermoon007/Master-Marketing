@@ -15,7 +15,6 @@ const qrcode = ref('')
 const statusText = ref('')
 const error = ref('')
 const loading = ref(false)
-const failed = ref(false)
 
 let ticket = ''
 let pollTimer: number | undefined
@@ -41,7 +40,6 @@ async function start() {
   stopRefresh()
   loading.value = true
   error.value = ''
-  failed.value = false
   qrcode.value = ''
   statusText.value = '正在生成登录二维码…'
   try {
@@ -54,7 +52,6 @@ async function start() {
   } catch (e: any) {
     error.value = e?.message || '二维码生成失败，请稍后重试'
     statusText.value = ''
-    failed.value = true
   } finally {
     loading.value = false
   }
@@ -135,15 +132,18 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(135deg, #eef3ff 0%, #f7f9fc 100%);
+  background: var(--app-bg);
 }
 
 .card {
   width: 380px;
   padding: 36px 32px 28px;
-  background: #fff;
-  border-radius: 16px;
-  box-shadow: 0 12px 40px rgba(31, 45, 61, 0.12);
+  background: var(--glass-strong);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid var(--glass-border);
+  border-radius: 20px;
+  box-shadow: var(--glass-shadow);
   text-align: center;
 }
 
@@ -155,14 +155,14 @@ onBeforeUnmount(() => {
 .subtitle {
   margin-top: 8px;
   font-size: 13px;
-  color: #8a94a6;
+  color: var(--el-text-color-placeholder);
 }
 
 .qrcode-box {
   margin: 24px auto 12px;
   width: 220px;
   height: 220px;
-  border: 1px solid #e6eaf0;
+  border: 1px solid var(--glass-border);
   border-radius: 12px;
   display: flex;
   align-items: center;
@@ -180,14 +180,14 @@ onBeforeUnmount(() => {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  color: #8a94a6;
+  color: var(--el-text-color-placeholder);
   font-size: 13px;
 }
 
 .status {
   margin: 8px 0 12px;
   font-size: 13px;
-  color: #5e6d82;
+  color: var(--el-text-color-regular);
 }
 
 .refresh {
@@ -199,6 +199,6 @@ onBeforeUnmount(() => {
   margin-top: 18px;
   font-size: 12px;
   line-height: 1.6;
-  color: #8a94a6;
+  color: var(--el-text-color-placeholder);
 }
 </style>

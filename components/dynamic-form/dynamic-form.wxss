@@ -30,15 +30,18 @@
 .df-group {
   margin: 12rpx 0 14rpx;
   padding: 12rpx 16rpx;
-  background: var(--brand-weak, #eef4ff);
-  border-left: 6rpx solid var(--brand, #4a7cf7);
-  border-radius: 8rpx;
+  background: var(--glass-bg);
+  backdrop-filter: blur(12rpx);
+  -webkit-backdrop-filter: blur(12rpx);
+  border: 1rpx solid var(--glass-border);
+  border-left: 6rpx solid var(--brand);
+  border-radius: 14rpx;
 }
 
 .df-group-title {
   font-size: 28rpx;
   font-weight: 600;
-  color: var(--brand, #4a7cf7);
+  color: var(--brand);
 }
 
 .df-group-head {
@@ -118,8 +121,11 @@
 }
 
 .df-input {
-  background: var(--cyan-white, #edfaf8);
-  border-radius: 12rpx;
+  background: var(--glass-bg);
+  backdrop-filter: blur(10rpx);
+  -webkit-backdrop-filter: blur(10rpx);
+  border: 1rpx solid var(--glass-border);
+  border-radius: 14rpx;
   padding: 12rpx 14rpx;
   font-size: 24rpx;
   width: 100%;
@@ -137,8 +143,11 @@
 }
 
 .df-textarea {
-  background: var(--cyan-white, #edfaf8);
-  border-radius: 12rpx;
+  background: var(--glass-bg);
+  backdrop-filter: blur(10rpx);
+  -webkit-backdrop-filter: blur(10rpx);
+  border: 1rpx solid var(--glass-border);
+  border-radius: 14rpx;
   padding: 18rpx 22rpx;
   font-size: 28rpx;
   width: 100%;
@@ -147,8 +156,11 @@
 }
 
 .df-picker {
-  background: var(--cyan-white, #edfaf8);
-  border-radius: 12rpx;
+  background: var(--glass-bg);
+  backdrop-filter: blur(10rpx);
+  -webkit-backdrop-filter: blur(10rpx);
+  border: 1rpx solid var(--glass-border);
+  border-radius: 14rpx;
   padding: 18rpx 22rpx;
   font-size: 28rpx;
   display: flex;

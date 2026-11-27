@@ -233,6 +233,10 @@ def list_team_entries(conn, uid, p):
     if ctx.get("workspace_id"):
         sql += "AND workspace_id = %s "
         args.append(ctx["workspace_id"])
+    template_id = str(p.get("templateId") or "").strip()
+    if template_id:
+        sql += "AND template_id = %s "
+        args.append(template_id)
     sql += "ORDER BY entry_date DESC, id DESC LIMIT %s OFFSET %s"
     args.extend([page_size, page * page_size])
     rows = db.query(conn, sql, tuple(args))

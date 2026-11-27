@@ -134,7 +134,7 @@ function levelType(level: string): string {
 <style scoped>
 .stat-label {
   font-size: 13px;
-  color: #8a94a6;
+  color: var(--el-text-color-placeholder);
 }
 
 .stat-value {
@@ -166,7 +166,7 @@ function levelType(level: string): string {
 .report-text {
   margin: 0;
   padding: 12px;
-  background: #f7f9fc;
+  background: var(--glass-bg);
   border-radius: 8px;
   font-size: 12px;
   line-height: 1.6;

@@ -1,14 +1,12 @@
 import { defineStore } from 'pinia'
 import { callApi } from '../api/client'
 import type { DepartmentNode, SpaceSummary, TeamSummary, WorkspaceMember } from '../api/types'
-
-const WS_KEY = 'jinribao_web_workspace'
-const TEAM_KEY = 'jinribao_web_team'
+import { TEAM_KEY, WORKSPACE_KEY } from '../utils/storage'
 
 export const useWorkspaceStore = defineStore('workspace', {
   state: () => ({
     spaces: [] as SpaceSummary[],
-    currentWorkspaceId: localStorage.getItem(WS_KEY) || '',
+    currentWorkspaceId: localStorage.getItem(WORKSPACE_KEY) || '',
     currentTeamId: localStorage.getItem(TEAM_KEY) || '',
     departments: [] as DepartmentNode[],
     members: [] as WorkspaceMember[],
@@ -20,9 +18,6 @@ export const useWorkspaceStore = defineStore('workspace', {
     },
     teams(): TeamSummary[] {
       return this.currentSpace?.teams || []
-    },
-    currentTeam(): TeamSummary | undefined {
-      return this.teams.find((t) => t.team_id === this.currentTeamId)
     },
     departmentName() {
       const flat: Record<string, string> = {}
@@ -67,7 +62,7 @@ export const useWorkspaceStore = defineStore('workspace', {
       localStorage.setItem(TEAM_KEY, id)
     },
     persist() {
-      localStorage.setItem(WS_KEY, this.currentWorkspaceId)
+      localStorage.setItem(WORKSPACE_KEY, this.currentWorkspaceId)
       localStorage.setItem(TEAM_KEY, this.currentTeamId)
     },
     async loadDepartments() {

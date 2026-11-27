@@ -43,10 +43,22 @@ Page({
     memberRank: [],
   },
 
+  goBack: function () {
+    if (getCurrentPages().length > 1) {
+      wx.navigateBack({ delta: 1 })
+    } else {
+      wx.switchTab({ url: '/pages/index/index' })
+    }
+  },
+
   onShow: async function () {
     this.setData({ loading: true, errorText: '' })
     try {
       const ctx = await session.loadContext()
+      if (!ctx.uid) {
+        wx.navigateTo({ url: '/pages/auth/auth' })
+        return
+      }
       if (!ctx.member || !ctx.team) {
         wx.navigateTo({ url: '/pages/report/report' })
         return

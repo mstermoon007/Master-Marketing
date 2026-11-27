@@ -110,12 +110,19 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | `app.js` / `app.json` / `app.wxss` | 全局入口、页面注册、全局导航标题、主题变量 | 新增页面须注册 `app.json` |
 | `pages/` | 15 个页面：index（功能介绍）/ auth（登录注册）/ report（填报）/ records / profile / team + login-confirm + admin 下 8 页（含 tasks） | 只做 UI 与交互 |
 | `components/dynamic-form/` | 动态表单组件（按模板 fields 渲染） | 字段契约见 §6 |
-| `utils/store.js` | 52 个业务 action + `getActiveTemplate` / `getEffectiveTemplates` / `inScope` + `listTeamEntries` 自动翻页 | **对外签名冻结** |
+| `utils/store.js` | 按需封装业务 action + `getActiveTemplate` / `getEffectiveTemplates` / `inScope` + `listTeamEntries` 自动翻页 | 服务端 52 个 action 签名冻结 |
 | `utils/http.js` | `wx.request`、Bearer、401 拦截、token 存储（含内存兜底） | 传输层唯一入口 |
 | `utils/session.js` | 登录、上下文 `loadContext()`、团队/空间切换、退出、401 钩子 | 本地只存 token、openid 与当前 team_id |
 | `utils/config.js` | `RELEASE_BASE` / `DEV_BASE` / 超时 | 上线前必改 |
 | `utils/date.js` / `stats.js` / `validator.js` | 日期（含 `BACKFILL_DAYS` 补录窗口）、统计聚合、表单校验（纯前端） | 无网络调用；改 `BACKFILL_DAYS` 必须同步服务端 |
 | `project.config.json` | 开发者工具配置、`packOptions.ignore` 打包排除 | 后端/文档目录必须排除 |
+
+### Web 管理后台（`web/`）
+
+| 路径 | 职责 |
+|---|---|
+| `web/` | Vue 3 管理后台（Vite + TS + Element Plus + Pinia），与 API 同域部署 |
+| `web/src/utils/storage.ts` | token / 工作空间 / 团队本地存储键与统一清理 |
 
 ### 服务端（`server/`）
 
@@ -136,7 +143,6 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | `app/init_db.py` | 按 `sql/schema.sql` 幂等建表 |
 | `sql/schema.sql` | 18 张表 DDL + 唯一索引；增量迁移见 `sql/migrate_p2_report_tasks.sql`、`migrate_p3_analysis.sql`、`migrate_p4_workspaces.sql`、`migrate_p5_web_tickets.sql`、`migrate_p6_notifications.sql`、`migrate_p6_heartbeat.sql`、`migrate_p7_notify_scope.sql`、`migrate_p8_analysis_workspace.sql` |
 | `tests/test_contract.py` / `test_baseline.py` / `test_org.py` / `test_web_auth.py` / `test_web_actions.py` / `test_notify.py` | action 对账、基线回归、P4 隔离、P5 扫码登录与导出、P6 通知去重与监控 |
-| `web/` | Vue 3 管理后台（Vite + TS + Element Plus + Pinia），与 API 同域部署 |
 | `.env.example` | 环境变量模板（**真实 `.env` 不入库**） |
 
 ---
@@ -205,7 +211,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | 空间 | `createWorkspace` | `store.createWorkspace(name, memberName, teamName?)` | 建空间并成为 owner，可同时建首个团队 | 登录 |
 | 空间 | `updateWorkspace` | `store.updateWorkspace(workspaceId, patch)` | 改名称 / config | 空间管理员 |
 | 空间 | `listWorkspaceMembers` | `store.listWorkspaceMembers(workspaceId)` | 空间成员列表（含部门） | 空间管理员 |
-| 空间 | `updateWorkspaceMember` | `store.updateWorkspaceMember(workspaceId, id, patch)` | 改空间角色 / 部门 / 状态 | 空间管理员 |
+| 空间 | `updateWorkspaceMember` | `store.updateWorkspaceMember(workspaceId, id, patch)` | 改空间角色 / 部门 / 状态；不能停用自己或空间 owner | 空间管理员 |
 | 部门 | `listDepartments` | `store.listDepartments(workspaceId)` | 部门树（≤3 级） | 成员 |
 | 部门 | `createDepartment` | `store.createDepartment(workspaceId, name, parentId?, leaderUid?)` | 新建部门 | 空间管理员 |
 | 部门 | `updateDepartment` | `store.updateDepartment(workspaceId, id, patch)` | 改名 / 换上级 / 负责人 / 停用；移动校验深度与环路 | 空间管理员 |
@@ -404,7 +410,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | R3 | 字段契约 | 保留 24 位 hex `id`，否则页面 `.id` 全断 |
 | R4 | 时区 | 服务端 UTC ISO 字符串，前端 `today()` 本地日期，格式不可变 |
 | R5 | 幂等 | `daily_entries(team_id,user_id,entry_date)` 唯一索引必须存在 |
-| R6 | 登录竞态 | 登录态以 token 为准；401 由 `session.js` 统一清理并 `switchTab` 回登录页；页面不重复触发登录 |
+| R6 | 登录竞态 | 登录态以 token 为准；401 由 `session.js` 统一清理并 `reLaunch('/pages/auth/auth')` 回登录页；页面不重复触发登录 |
 | R7 | **多工作空间** | 一人可属多空间；当前团队以本地 `active_team_id` 为提示，切换必须经服务端 `switchWorkspace` 校验归属；`find_member_by_uid` 按 `joined_at ASC, id ASC` 取确定性结果 |
 | R8 | 服务端提交复核 | `saveEntry` 校验模板归属，并对 `submitted` 按模板 fields 复核必填/类型/范围/选项；前端模板新鲜度校验失败时提交必须阻断（草稿可离线暂存） |
 | R9 | 停用成员 | `getMyMember` 对 `status != active` 直接报「已被停用」，前端保留登录态以显示退出入口 |
@@ -412,7 +418,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | R11 | 大数据静默截断 | `list_team_entries` 分页 SQL 的 `ORDER BY entry_date DESC, id DESC` 必须保留（同日多条翻页不重不漏）；前端 50 页上限触发时抛业务错误，不得降级为部分数据 |
 | R12 | 应提交口径 | 管理端 `dashboard` / `reports` 必须调用服务端 `getReportTaskStatus`；口径实现只在 `app/services/expected.py`：有任务按任务 scope 并集，无任务回退全部已生效模板范围并集 |
 | R13 | 并发发布与预览 | `publishTemplate` 先 `SELECT ... FOR UPDATE` 锁团队行，再按冲突顺延 `version`（`uk_tpl_team_id_ver` 不再撞键）；草稿/归档 `getTemplate` 只放行管理员 |
-| R14 | **跨空间越权（高危）** | 所有读写先 `team_access`：团队成员、空间 owner/admin、部门负责人之一才可读；写额外拒绝 viewer；空间管理员不得修改/移除团队 owner；列表在 `team_id` 外追加 `workspace_id` |
+| R14 | **跨空间越权（高危）** | 所有读写先 `team_access`：团队成员、空间 owner/admin、部门负责人之一才可读；写额外拒绝 viewer；空间管理员不得修改/移除团队 owner，也不得停用空间 owner；列表在 `team_id` 外追加 `workspace_id` |
 | R15 | **部门层级** | `depth ≤ 3`；移动部门先判环路（新上级不在本部门子树内）再判深度；唯一键 `(workspace_id,parent_key,name)`，`parent_key` 为生成列 |
 
 另：模板状态只能经 `publishTemplate` 变成 `published`；`createDraft` 强制 draft；`updateTemplateRow` 只允许把状态改为 `archived`（停用），且允许停用已发布模板。停用**不会**回退到上一版本（旧版本发布时已归档），管理端弹窗按实际剩余的已生效模板数量提示。审计 `log` 需校验团队归属，防止跨团队写入。
@@ -495,14 +501,14 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 名称一致性 | 检索历史项目名字面（模式见 `server/finish.sh` 验证 5） | 活跃代码中 0 命中 |
 | Python 语法 | `python -m compileall -q server/app server/tests` | 全通过 |
 | Python 静态检查 | `cd server && python -m ruff check app tests && python3 -m mypy app`（即 finish.sh 验证 7） | 0 error；未安装 dev 依赖时该步跳过 |
-| 前端/小程序语法 | `find app.js utils pages components -name '*.js' -exec node --check {} \;`（即 finish.sh 验证 4） | 22 个文件全通过 |
+| 前端/小程序语法 | `find app.js utils pages components -name '*.js' -exec node --check {} \;`（即 finish.sh 验证 4） | 24 个文件全通过 |
 | Web 单元测试 | `cd web && npm test`（即 finish.sh 验证 8） | 3 个文件 22 项通过：`client` 请求/401/导出、`date` 本地日期与跨月跨年、`auth` 登录态 |
-| 安全响应头与限制 | `curl -sI .../health`；连续 21 次 `/auth/login`；发送 >1MB 请求体 | 响应含 `nosniff` / `DENY` / `no-store`（HTTPS 含 HSTS）；第 21 次返回 429 且带 CORS 头；超限返回 413 |
+| 安全响应头与限制 | `curl -sI .../health`；连续 21 次 `/auth/login`；发送 >1MB 定长或 chunked 请求体 | 响应含 `nosniff` / `DENY` / `no-store`（HTTPS 含 HSTS）；第 21 次返回 429 且带 CORS 头；超限返回 413 |
 | 单测 | `cd server && python -m pytest -q` | 全通过 |
 | DB 集成测试（可选） | 起一次性 MySQL 后 `TEST_MYSQL_URL=mysql://root:test@127.0.0.1:3308/jinribao_it python -m pytest -q tests/test_db_integration.py`（命令见 `server/README.md`） | 7 项通过：schema 18 表、p2–p8 迁移各跑两次仍成功、关键唯一索引列顺序、通知去重按团队隔离、订阅设置只留一行、分析任务空间列与索引；未设置变量时自动跳过 |
 | 小程序语法 | 关键 JS 逐文件 `node --check` | 全通过 |
 | 字段/时间/幂等 | 见 §6 | 格式不变、唯一索引存在 |
-| 业务单测 | `cd server && python -m pytest -q` | 含发布生效日、多空间、停用成员、提交字段复核、补录窗口、分页 SQL、预览权限、版本号并发等流程用例 |
+| 业务单测 | `cd server && python -m pytest -q` | 含发布生效日、多空间、停用成员与空间 owner 保护、提交字段复核、补录窗口、分页 SQL、预览权限、版本号并发等流程用例 |
 | 组织隔离 | `cd server && python -m pytest -q tests/test_org.py` | 跨空间读写拒绝、空间管理员非团队成员、owner 保护、viewer 读写、一人两空间、部门 ≤3 级/环路、left_at 重加入 |
 | Web 扫码登录 | `cd server && python -m pytest -q tests/test_web_auth.py` | ticket 一次性/过期、web-mini 令牌互斥、白名单、refresh、微信错误不外泄 |
 | Web 业务动作与导出 | `cd server && python -m pytest -q tests/test_web_actions.py` | 工作台复用 metrics、审计强制 workspace 过滤、导出列头/权限/5 万行上限 |
@@ -514,7 +520,7 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 死字段 | 检索 `hasTeam` / `myTeams` / `ignoreScope` | 仅历史注释可命中，代码 0 命中 |
 
 > `server/finish.sh` 为**纯验证脚本**：一次跑完 8 项验证（依赖预检 / compileall / pytest / `node --check` / 残留与名称一致性 / 首次启动配置自检 / `ruff` + `mypy` / Web `vitest`），任一失败项汇总为 `FAIL=1` 退出码；只验证，不修改或删除任何文件，`--verify-only` 为兼容旧用法的等价参数。`ruff`/`mypy` 或 `web/node_modules` 缺失时对应项提示跳过，不判失败。
-> 最近一次验证（`bash server/finish.sh`）：8/8 通过；服务端 `200 passed, 7 skipped`，Web `vitest` `22 passed`，`ruff` + `mypy` 全通过。
+> 最近一次验证（`bash server/finish.sh`）：8/8 通过；服务端 `203 passed, 7 skipped`，Web `vitest` `22 passed`，`ruff` + `mypy` 全通过。
 > 契约对账口径：前端 52 个 action ↔ 后端 52 个 `HANDLERS`；云开发引用、旧名称与死字段在活跃代码中均为 0 命中。
 
 ---
@@ -540,13 +546,11 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 过时规则目录 | `rules/`、`codebuddy-plugin/` | 已删除（整目录） |
 | **保留并改写** | `CODEBUDDY.md` | 已从 CloudBase 规则改写为**自有服务端开发约定**（§0 强制约束），是防止后续开发跑偏的关键入口，**务必保留** |
 
-`project.config.json` → `packOptions.ignore` 仍保留 `server` / `docs` / `README.md` / `CODEBUDDY.md` 等排除项（这些是源码与文档，不属于小程序包内容）。
+`project.config.json` → `packOptions.ignore` 保留 `server` / `docs` / `web` / `.github` / `.trae` / `.codebuddy` / `.DS_Store` / `README.md` / `CODEBUDDY.md` 等排除项（这些是源码与文档，不属于小程序包内容）。
 
-`bash server/finish.sh` 只做验证（含云开发引用 / 旧名称 / 死字段检索、单测与 Web 测试），**不再包含任何删除逻辑**。
+`bash server/finish.sh` 不修改源码文件，仅生成工具缓存并执行验证（云开发引用 / 旧名称 / 死字段检索、单测与 Web 测试），**不包含任何删除逻辑**。
 
-**其它保留**：`.workbuddy/`（项目数据）、`.wbapp_*.genie` 与 `.wbapp_*.privacy.json`（应用卡/隐私配置）、`project.private.config.json`（开发者工具私有设置）、`sitemap.json`。
-
-**可选**：`.codebuddy/skills/`、`.agents/skills/` 为 IDE 侧 CloudBase 技能副本，不影响项目构建，如需彻底清理可在确认后手动删除。
+**其它保留**：`.workbuddy/`（项目数据）、`.wbapp_*.genie` 与 `.wbapp_*.privacy.json`（应用卡/隐私配置）、`project.private.config.json`（开发者工具私有设置）、`sitemap.json`。`.workbuddy/mcp.json` 已清空 MCP 服务器配置，禁止接入 CloudBase。
 
 ---
 
@@ -578,12 +582,13 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 2026-11-18 | 细节治理（G2）：`@app.on_event` 迁移为 `lifespan`（消除自有弃用警告）；新增统一异常处理器，404/405/413/422/500 一律返回 `{ok:false,message}` 契约（前端可直接展示）；版本号收敛为 `main.APP_VERSION` 单一来源并用于 OpenAPI 与 `/health`；`.gitignore` / `.dockerignore` 补 `.ruff_cache`、`.mypy_cache`、`.DS_Store`；新增 `tests/test_http_errors.py`（3 项） |
 | 2026-11-18 | 调度启动竞态（G2）：MySQL 初始化期的临时实例只监听 socket，`mysqladmin ping -h localhost` 会误判健康，导致调度器首个心跳撞 `Connection refused`。compose 健康检查改为走 TCP 且执行真实 `SELECT 1`（含 30s `start_period`）；`scheduler_worker` 启动前调用 `wait_for_db()`（30s 内每 2s 重试，超时退出交由重启策略），新增 2 项单测 |
 | 2026-11-27 | 首页改为功能介绍页，新增 `pages/auth`（微信登录 + 创建/加入团队注册）与 `pages/report`（承接原首页填报逻辑）；records 补录改走 URL 日期参数，各页跳转同步指向填报页；真机联调清单标记已执行 |
+| 2026-11-27 | 全量代码清理：统一玻璃拟态风格与展示首页、全功能登录门禁、清理死代码、Web 存储键集中、服务端日期/成员态修复、配置与文档同步；高风险项补齐空间 owner 停用保护与 chunked 请求体上限；静态验证全通过，真机回归待执行 |
 
 ---
 
 ## 16. 真机联调清单（已执行）
 
-> 2026-11-27：已按下列场景完成真机联调。页面路由调整为「首页功能介绍 → 登录 / 注册页 → 填报页」，原首页填报逻辑整体迁移到 `pages/report/report`，其余页面通过跳转进入填报页。后续改动仍按本清单回归。
+> 2026-11-27：当时已按下列场景完成真机联调。页面路由调整为「首页功能介绍 → 登录 / 注册页 → 填报页」，原首页填报逻辑整体迁移到 `pages/report/report`，其余页面通过跳转进入填报页。该记录针对当时版本；后续 UI / 权限 / 死代码清理改动尚未重新真机验证，需按本清单回归。
 
 | # | 场景 | 操作步骤 | 预期结果 | 关联修复 |
 |---|---|---|---|---|

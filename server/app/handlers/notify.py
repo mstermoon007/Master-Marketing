@@ -28,7 +28,8 @@ def _workspace_id(conn, uid, p, require_joined=True) -> str:
         workspace = org.get_workspace(conn, workspace_id)
         if not workspace:
             raise BusinessError("工作空间不存在")
-        if require_joined and not org.workspace_membership(conn, uid, workspace_id):
+        membership = org.workspace_membership(conn, uid, workspace_id)
+        if require_joined and (not membership or membership.get("status") != "active"):
             raise BusinessError("你不是该工作空间成员")
         return workspace_id
 

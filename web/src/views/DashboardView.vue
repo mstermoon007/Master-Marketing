@@ -214,7 +214,7 @@ watch(() => ws.currentWorkspaceId, load)
 <style scoped>
 .stat-label {
   font-size: 13px;
-  color: #8a94a6;
+  color: var(--el-text-color-placeholder);
 }
 
 .stat-value {
@@ -226,7 +226,7 @@ watch(() => ws.currentWorkspaceId, load)
 .stat-sub {
   margin-top: 6px;
   font-size: 12px;
-  color: #8a94a6;
+  color: var(--el-text-color-placeholder);
 }
 
 .monitor-card {
@@ -242,7 +242,7 @@ watch(() => ws.currentWorkspaceId, load)
 
 .monitor-sub {
   font-size: 12px;
-  color: #8a94a6;
+  color: var(--el-text-color-placeholder);
 }
 
 .monitor-table {

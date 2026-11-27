@@ -91,10 +91,7 @@
     <view class="login-desc">每天 30 秒，记好每一笔工作记录</view>
   </view>
   <view class="login-card">
-    <button class="btn-submit login-btn" bindtap="onWechatLogin" loading="{{loggingIn}}" disabled="{{loggingIn}}">
-      微信一键登录
-    </button>
-    <text class="login-error" wx:if="{{loginError}}">{{loginError}}</text>
+    <button class="btn-submit login-btn" bindtap="goAuth">去登录 / 注册</button>
   </view>
 </view>
 

@@ -82,6 +82,7 @@ async function load() {
       teamId: ws.currentTeamId,
       from: filters.range[0],
       to: filters.range[1],
+      templateId: filters.templateId || undefined,
       page: page.value,
       pageSize,
     })

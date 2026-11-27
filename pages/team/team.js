@@ -39,7 +39,7 @@ Page({
     try {
       const ctx = await session.loadContext(true)
       if (!ctx.uid) {
-        wx.navigateTo({ url: '/pages/report/report' })
+        wx.navigateTo({ url: '/pages/auth/auth' })
         return
       }
       const spaces = await store.listMyWorkspaces()

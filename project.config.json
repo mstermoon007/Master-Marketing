@@ -36,6 +36,26 @@
         "value": "docs"
       },
       {
+        "type": "folder",
+        "value": "web"
+      },
+      {
+        "type": "folder",
+        "value": ".github"
+      },
+      {
+        "type": "folder",
+        "value": ".trae"
+      },
+      {
+        "type": "folder",
+        "value": ".codebuddy"
+      },
+      {
+        "type": "file",
+        "value": ".DS_Store"
+      },
+      {
         "type": "file",
         "value": "README.md"
       },

@@ -64,7 +64,8 @@ def update_member(conn, uid, p):
         if str(target.get("user_id")) == str(uid) and patch["status"] == "disabled":
             raise BusinessError("不能停用自己")
         data["status"] = patch["status"]
-        data["left_at"] = None if patch["status"] == "active" else db.now_iso()
+        if patch["status"] == "active":
+            data["left_at"] = None
     if "name" in patch and str(patch["name"]).strip():
         data["name"] = str(patch["name"]).strip()[:64]
     if "role" in patch and patch["role"] != target["role"]:

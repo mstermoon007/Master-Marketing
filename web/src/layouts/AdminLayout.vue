@@ -21,6 +21,7 @@ const menus = [
 ]
 
 const pageTitle = computed(() => menus.find((m) => route.path.startsWith(m.path))?.label || '')
+const hasContext = computed(() => Boolean(ws.currentWorkspaceId && ws.teams.length))
 
 onMounted(async () => {
   if (ws.spaces.length) return
@@ -100,6 +101,14 @@ function logout() {
       </el-header>
 
       <el-main class="main">
+        <el-alert
+          v-if="!ws.loading && !hasContext"
+          class="context-alert"
+          title="当前账号没有可管理的工作空间或团队"
+          description="请使用小程序管理员账号扫码登录，或联系空间所有者开通权限。"
+          type="warning"
+          show-icon
+        />
         <router-view />
       </el-main>
     </el-container>
@@ -112,7 +121,9 @@ function logout() {
 }
 
 .aside {
-  background: #1f2d3d;
+  background: linear-gradient(180deg, rgba(0, 111, 112, 0.96), rgba(0, 75, 78, 0.94));
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
   color: #fff;
   display: flex;
   flex-direction: column;
@@ -130,7 +141,7 @@ function logout() {
 .brand-sub {
   margin-top: 4px;
   font-size: 12px;
-  color: #8a94a6;
+  color: rgba(255, 255, 255, 0.68);
 }
 
 .menu {
@@ -139,20 +150,24 @@ function logout() {
 }
 
 .menu :deep(.el-menu-item) {
-  color: #c4ccd8;
+  color: rgba(255, 255, 255, 0.72);
 }
 
 .menu :deep(.el-menu-item.is-active) {
   color: #fff;
-  background: #2f415a;
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
 }
 
 .header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  background: #fff;
-  border-bottom: 1px solid #e6eaf0;
+  background: var(--glass-strong);
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border-bottom: 1px solid var(--glass-border);
 }
 
 .left,
@@ -171,8 +186,12 @@ function logout() {
 }
 
 .main {
-  background: #f5f7fa;
+  background: transparent;
   padding: 0;
   overflow-y: auto;
+}
+
+.context-alert {
+  margin: 20px 24px 0;
 }
 </style>

@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest'
 import { createPinia, setActivePinia } from 'pinia'
 import { useAuthStore } from './auth'
-
-const TOKEN_KEY = 'jinribao_web_token'
+import { TEAM_KEY, TOKEN_KEY, WORKSPACE_KEY } from '../utils/storage'
 
 beforeEach(() => {
   localStorage.clear()
@@ -30,8 +29,8 @@ describe('auth store', () => {
 
   it('logout 清空内存与本地缓存', () => {
     localStorage.setItem(TOKEN_KEY, 't1')
-    localStorage.setItem('jinribao_web_workspace', 'W1')
-    localStorage.setItem('jinribao_web_team', 'T1')
+    localStorage.setItem(WORKSPACE_KEY, 'W1')
+    localStorage.setItem(TEAM_KEY, 'T1')
     const store = useAuthStore()
     store.setToken('t1')
 
@@ -40,7 +39,7 @@ describe('auth store', () => {
     expect(store.token).toBe('')
     expect(store.loggedIn).toBe(false)
     expect(localStorage.getItem(TOKEN_KEY)).toBeNull()
-    expect(localStorage.getItem('jinribao_web_workspace')).toBeNull()
-    expect(localStorage.getItem('jinribao_web_team')).toBeNull()
+    expect(localStorage.getItem(WORKSPACE_KEY)).toBeNull()
+    expect(localStorage.getItem(TEAM_KEY)).toBeNull()
   })
 })

@@ -33,7 +33,7 @@
 }
 
 .scope-block {
-  background: #f8fafc;
+  background: var(--glass-bg);
   border-radius: 12rpx;
   padding: 16rpx 20rpx;
   margin-bottom: 20rpx;

@@ -55,8 +55,6 @@ DAILY_REMIND_TIME = _opt("DAILY_REMIND_TIME", "09:00")
 MISSING_REMIND_TIME = _opt("MISSING_REMIND_TIME", "20:00")
 REMIND_BEFORE_MINUTES = int(_opt("REMIND_BEFORE_MINUTES", "30"))
 
-PORT = int(_opt("PORT", "8000"))
-
 
 def require_runtime_secrets() -> None:
     """启动时校验关键密钥，避免带着空 AppSecret / 空签名密钥上线。"""

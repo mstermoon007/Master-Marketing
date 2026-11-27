@@ -77,6 +77,7 @@ export interface ReportTaskRow {
   statusText?: string
   scopeText?: string
   dateText?: string
+  dueText?: string
   templateName?: string
 }
 

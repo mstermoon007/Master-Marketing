@@ -26,7 +26,7 @@ Page({
     try {
       const ctx = await session.loadContext()
       if (!ctx.uid) {
-        this.setData({ loading: false })
+        this.setData({ authState: 'signed-out', loading: false })
         wx.navigateTo({ url: '/pages/auth/auth' })
         return
       }
@@ -81,7 +81,7 @@ Page({
       this.applyFilters()
     } catch (e) {
       if (!session.hasSession()) {
-        this.setData({ loading: false })
+        this.setData({ authState: 'signed-out', loading: false })
         wx.navigateTo({ url: '/pages/auth/auth' })
         return
       }
@@ -158,8 +158,12 @@ Page({
     this.applyFilters()
   },
 
-  goToday: function () {
-    wx.navigateTo({ url: '/pages/report/report' })
+  goAuth: function () {
+    wx.navigateTo({ url: '/pages/auth/auth' })
+  },
+
+  goTeam: function () {
+    wx.navigateTo({ url: '/pages/team/team' })
   },
 
   goEntryDate: function (date) {

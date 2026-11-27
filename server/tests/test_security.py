@@ -55,6 +55,33 @@ def test_rejects_oversized_body():
     assert resp.json() == {"ok": False, "message": "请求体过大"}
 
 
+def test_rejects_oversized_chunked_body():
+    half = security.MAX_BODY_BYTES // 2
+    payload = (b"x" * half, b"x" * (half + 1))
+
+    resp = client.post(
+        "/api",
+        content=iter(payload),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert resp.status_code == 413
+    assert resp.json() == {"ok": False, "message": "请求体过大"}
+
+
+def test_small_chunked_body_is_forwarded():
+    payload = (b'{"code":', b'""}')
+
+    resp = client.post(
+        "/auth/login",
+        content=iter(payload),
+        headers={"Content-Type": "application/json"},
+    )
+
+    assert resp.status_code == 401
+    assert resp.json()["ok"] is False
+
+
 def test_login_rate_limited_with_cors_headers():
     limit = security.RATE_LIMITS["/auth/login"][0]
     origin = "http://localhost:5173"

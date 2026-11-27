@@ -97,9 +97,27 @@ def _json(data: Any, status: int = 200) -> JSONResponse:
     return JSONResponse(content=data, status_code=status)
 
 
+async def _enforce_body_limit(request: Request):
+    length = request.headers.get("content-length")
+    if length and length.isdigit():
+        if int(length) > security.MAX_BODY_BYTES:
+            return JSONResponse({"ok": False, "message": "请求体过大"}, status_code=413)
+        return None
+
+    total = 0
+    chunks = []
+    async for chunk in request.stream():
+        total += len(chunk)
+        if total > security.MAX_BODY_BYTES:
+            return JSONResponse({"ok": False, "message": "请求体过大"}, status_code=413)
+        chunks.append(chunk)
+    request._body = b"".join(chunks)
+    return None
+
+
 @app.middleware("http")
 async def secure_http(request: Request, call_next):
-    """安全响应头 + 请求体上限 + 敏感端点限流。
+    """安全响应头 + 请求体上限（含 chunked）+ 敏感端点限流。
 
     先注册本中间件、再注册 CORS，使 CORS 处于最外层：
     被限流/413 提前返回的响应也能带上跨域头，前端才能读到错误文案。
@@ -115,9 +133,9 @@ async def secure_http(request: Request, call_next):
             headers={"Retry-After": "60"},
         )
 
-    length = request.headers.get("content-length")
-    if length and length.isdigit() and int(length) > security.MAX_BODY_BYTES:
-        return JSONResponse({"ok": False, "message": "请求体过大"}, status_code=413)
+    limited = await _enforce_body_limit(request)
+    if limited is not None:
+        return limited
 
     response = await call_next(request)
     scheme = (request.headers.get("x-forwarded-proto") or request.url.scheme or "")

@@ -236,6 +236,8 @@ def update_workspace_member(conn, uid, p):
             raise BusinessError("状态不合法")
         if target.get("user_id") == uid and patch["status"] == "disabled":
             raise BusinessError("不能停用自己")
+        if target.get("role") == "owner" and patch["status"] == "disabled":
+            raise BusinessError("不能停用工作空间所有者")
         data["status"] = patch["status"]
     if "name" in patch and str(patch["name"]).strip():
         data["name"] = str(patch["name"]).strip()[:64]

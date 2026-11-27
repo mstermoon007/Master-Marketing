@@ -21,18 +21,18 @@
     "navigationBarTitleText": "报数机器人AI",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
-    "backgroundColor": "#f5f7fa",
+    "backgroundColor": "#eaf6f3",
     "backgroundTextStyle": "light"
   },
   "tabBar": {
     "color": "#8a94a6",
-    "selectedColor": "#4a7cf7",
+    "selectedColor": "#008c8c",
     "backgroundColor": "#ffffff",
     "borderStyle": "black",
     "list": [
       {
         "pagePath": "pages/index/index",
-        "text": "今日"
+        "text": "首页"
       },
       {
         "pagePath": "pages/records/records",

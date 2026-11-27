@@ -196,7 +196,11 @@ function isManager(member) {
 // 401 时统一清理登录态并回到登录页，避免各页面停留在没有登录入口的空壳主界面
 http.onUnauthorized(function () {
   signOut()
-  wx.switchTab({ url: '/pages/index/index' })
+  const pages = getCurrentPages()
+  const current = pages.length ? pages[pages.length - 1].route : ''
+  if (current !== 'pages/auth/auth') {
+    wx.reLaunch({ url: '/pages/auth/auth' })
+  }
 })
 
 module.exports = {
@@ -206,7 +210,6 @@ module.exports = {
   loadContext,
   switchTeam,
   switchSpace,
-  getActiveTeamId,
   clearContext,
   signOut,
   isManager,

@@ -7,6 +7,7 @@ P4 起权限返回「访问上下文」而非成员行，包含团队/空间/有
 调用方一律用上下文里的 user_id / effective_role 做判断与写入。
 """
 import secrets
+from datetime import date as date_type
 from typing import Optional
 
 from .. import db
@@ -138,4 +139,8 @@ def require_date(value, field: str = "日期") -> str:
     import re
     if not isinstance(value, str) or not re.fullmatch(r"\d{4}-\d{2}-\d{2}", value):
         raise BusinessError(f"{field}格式不正确")
+    try:
+        date_type.fromisoformat(value)
+    except ValueError:
+        raise BusinessError(f"{field}不是有效日期")
     return value

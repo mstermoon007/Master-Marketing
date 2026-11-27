@@ -1,7 +1,10 @@
 .tab-switch {
   display: flex;
-  background: #eef0f4;
-  border-radius: 16rpx;
+  background: var(--glass-bg);
+  backdrop-filter: blur(12rpx);
+  -webkit-backdrop-filter: blur(12rpx);
+  border: 1rpx solid var(--glass-border);
+  border-radius: 18rpx;
   padding: 8rpx;
   margin-bottom: 24rpx;
 }
@@ -16,9 +19,10 @@
 }
 
 .tab-active {
-  background: #ffffff;
+  background: var(--glass-strong);
   color: var(--brand);
   font-weight: 600;
+  box-shadow: 0 4rpx 16rpx rgba(0, 92, 92, 0.08);
 }
 
 .form-line {
@@ -71,8 +75,11 @@
   align-items: center;
   padding: 18rpx 20rpx;
   margin-top: 10rpx;
-  background: #f7f9fc;
-  border-radius: 12rpx;
+  background: var(--glass-bg);
+  backdrop-filter: blur(10rpx);
+  -webkit-backdrop-filter: blur(10rpx);
+  border: 1rpx solid var(--glass-border);
+  border-radius: 14rpx;
 }
 
 .team-active {

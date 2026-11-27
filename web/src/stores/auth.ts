@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { getToken } from '../api/client'
+import { clearWebSession } from '../utils/storage'
 
 export const useAuthStore = defineStore('auth', {
   state: () => ({
@@ -14,9 +15,7 @@ export const useAuthStore = defineStore('auth', {
     },
     logout() {
       this.token = ''
-      localStorage.removeItem('jinribao_web_token')
-      localStorage.removeItem('jinribao_web_workspace')
-      localStorage.removeItem('jinribao_web_team')
+      clearWebSession()
     },
   },
 })

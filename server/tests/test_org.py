@@ -43,17 +43,6 @@ def _member(uid="openid-1", role="member", team_id="T1", status="active", left_a
     }
 
 
-def _ctx(uid, role, team_id="T1", workspace_id="W1", member=None, is_team_member=True):
-    return {
-        "user_id": uid, "team_id": team_id, "workspace_id": workspace_id,
-        "workspace_role": role if role in org.WORKSPACE_ROLES else None,
-        "effective_role": role,
-        "member": member, "is_team_member": is_team_member,
-        "is_department_leader": False,
-        "membership_id": None,
-    }
-
-
 def _patch_access(monkeypatch, *, team=None, member=None, ws_role=None,
                   dept_leader=False):
     """替换 org 的查库函数，让 common.team_access 在内存里组装上下文。"""
@@ -158,6 +147,28 @@ def test_self_protection_uses_uid(monkeypatch):
                          {"id": target["id"], "patch": {"status": "disabled"}})
     with pytest.raises(BusinessError, match="不能移除自己"):
         mb.remove_member(None, "openid-owner", {"id": target["id"]})
+
+
+def test_workspace_owner_cannot_be_disabled(monkeypatch):
+    from app.handlers import workspaces as ws
+
+    workspace = {"id": "W1", "name": "空间", "config": {}, "owner_uid": "openid-owner"}
+    admin = {"id": "wm-admin", "workspace_id": "W1", "user_id": "openid-admin",
+             "role": "admin", "status": "active"}
+    owner = {"id": "wm-owner", "workspace_id": "W1", "user_id": "openid-owner",
+             "role": "owner", "status": "active"}
+    monkeypatch.setattr(ws.org, "get_workspace", lambda conn, wid: workspace if wid == "W1" else None)
+    monkeypatch.setattr(ws.org, "workspace_membership",
+                        lambda conn, uid, wid: admin if uid == "openid-admin" else owner)
+    monkeypatch.setattr(ws.db, "get_doc", lambda *a, **k: dict(owner))
+    updates = []
+    monkeypatch.setattr(ws.db, "update", lambda conn, table, mid, data: updates.append(data))
+
+    with pytest.raises(BusinessError, match="不能停用工作空间所有者"):
+        ws.update_workspace_member(None, "openid-admin", {
+            "workspaceId": "W1", "id": "wm-owner", "patch": {"status": "disabled"},
+        })
+    assert updates == []
 
 
 # ---------------------------------------------------------------- 4. 只读角色

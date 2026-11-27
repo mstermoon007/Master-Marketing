@@ -23,20 +23,11 @@ async function joinTeam(teamId, memberName) {
   return callApi('joinTeam', { teamId: teamId, memberName: memberName })
 }
 
-async function getTeam(teamId) {
-  return callApi('getTeam', { teamId: teamId })
-}
-
 async function updateTeamConfig(teamId, config) {
   return callApi('updateTeamConfig', { teamId: teamId, config: config })
 }
 
 // ---------- 成员 ----------
-// teamId 可选：一人多空间时用于定位当前团队下的成员行
-async function getMyMember(teamId) {
-  return callApi('getMyMember', teamId ? { teamId: teamId } : {})
-}
-
 async function listMembers(teamId) {
   return callApi('listMembers', { teamId: teamId })
 }
@@ -133,10 +124,6 @@ async function listReportTasks(teamId, status) {
   return callApi('listReportTasks', { teamId: teamId, status: status || '' })
 }
 
-async function getReportTask(id) {
-  return callApi('getReportTask', { id: id })
-}
-
 // 应提交口径唯一入口：单日传 date，区间传 from/to；taskId 可选
 async function getReportTaskStatus(params) {
   return callApi('getReportTaskStatus', params || {})
@@ -181,7 +168,7 @@ async function getAnalysisOverview(teamId) {
   return callApi('getAnalysisOverview', { teamId: teamId })
 }
 
-// ---------- 工作空间与部门（P4）----------
+// ---------- 工作空间（P4）----------
 // 一人可属多个空间；切换与列表统一走服务端校验，跨空间访问会被拒绝。
 async function listMyWorkspaces() {
   return callApi('listMyWorkspaces')
@@ -206,40 +193,6 @@ async function createWorkspace(name, memberName, teamName) {
   })
 }
 
-async function updateWorkspace(workspaceId, patch) {
-  return callApi('updateWorkspace', Object.assign({ workspaceId: workspaceId }, patch || {}))
-}
-
-async function listWorkspaceMembers(workspaceId) {
-  return callApi('listWorkspaceMembers', { workspaceId: workspaceId })
-}
-
-async function updateWorkspaceMember(workspaceId, id, patch) {
-  return callApi('updateWorkspaceMember', {
-    workspaceId: workspaceId,
-    id: id,
-    patch: patch || {},
-  })
-}
-
-async function listDepartments(workspaceId) {
-  return callApi('listDepartments', { workspaceId: workspaceId })
-}
-
-async function createDepartment(workspaceId, name, parentId, leaderUid) {
-  return callApi('createDepartment', {
-    workspaceId: workspaceId,
-    name: name,
-    parentId: parentId || '',
-    leaderUid: leaderUid || '',
-  })
-}
-
-async function updateDepartment(workspaceId, id, patch) {
-  return callApi('updateDepartment',
-    Object.assign({ workspaceId: workspaceId, id: id }, patch || {}))
-}
-
 // ---------- 消息通知（P6）----------
 // settings: { daily_remind: true, due_remind: false, ... }，只记录本人在当前空间的授权结果
 async function saveNotificationSettings(teamId, settings) {
@@ -247,10 +200,6 @@ async function saveNotificationSettings(teamId, settings) {
     teamId: teamId,
     settings: settings || {},
   })
-}
-
-async function getNotificationSettings(teamId) {
-  return callApi('getNotificationSettings', { teamId: teamId })
 }
 
 // 订阅授权所需的模板 ID；唯一来源是服务端 WX_TMPL_*，小程序只做缓存
@@ -313,9 +262,7 @@ module.exports = {
   createTeam,
   findTeamByCode,
   joinTeam,
-  getTeam,
   updateTeamConfig,
-  getMyMember,
   listMembers,
   updateMember,
   removeMember,
@@ -332,7 +279,6 @@ module.exports = {
   inScope,
   createReportTask,
   listReportTasks,
-  getReportTask,
   getReportTaskStatus,
   closeReportTask,
   listAnalysisMetrics,
@@ -347,14 +293,7 @@ module.exports = {
   switchWorkspace,
   confirmWebLogin,
   createWorkspace,
-  updateWorkspace,
-  listWorkspaceMembers,
-  updateWorkspaceMember,
-  listDepartments,
-  createDepartment,
-  updateDepartment,
   saveNotificationSettings,
-  getNotificationSettings,
   getSubscribeTemplates,
   getMyEntry,
   saveEntry,

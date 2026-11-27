@@ -1,6 +1,5 @@
 .auth {
   min-height: 100vh;
-  background: var(--cyan-white);
   padding: 0 40rpx;
   box-sizing: border-box;
 }
@@ -26,10 +25,13 @@
 }
 
 .auth-card {
-  background: var(--card);
+  background: var(--glass-strong);
+  backdrop-filter: blur(var(--glass-blur));
+  -webkit-backdrop-filter: blur(var(--glass-blur));
+  border: 1rpx solid var(--glass-border);
   border-radius: 28rpx;
   padding: 40rpx 32rpx;
-  box-shadow: 0 12rpx 36rpx rgba(0, 140, 140, 0.12);
+  box-shadow: 0 16rpx 48rpx rgba(0, 92, 92, 0.12);
 }
 
 .status-line {
@@ -49,11 +51,11 @@
   box-sizing: border-box;
   border: none;
   border-radius: 44rpx;
-  background: #008c8c;
+  background: linear-gradient(135deg, var(--brand), var(--brand-deep));
   color: #ffffff;
   font-size: 30rpx;
   font-weight: 600;
-  box-shadow: 0 8rpx 24rpx rgba(0, 140, 140, 0.24);
+  box-shadow: 0 8rpx 24rpx rgba(0, 112, 112, 0.24);
   margin-bottom: 20rpx;
 }
 
@@ -69,9 +71,11 @@
 .ghost-btn {
   width: 100%;
   box-sizing: border-box;
-  border: none;
+  border: 1rpx solid rgba(0, 140, 140, 0.24);
   border-radius: 44rpx;
-  background: var(--brand-weak);
+  background: var(--glass-bg);
+  backdrop-filter: blur(12rpx);
+  -webkit-backdrop-filter: blur(12rpx);
   color: var(--brand);
   font-size: 28rpx;
 }

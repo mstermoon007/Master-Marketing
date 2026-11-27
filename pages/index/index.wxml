@@ -1,26 +1,81 @@
 <view class="intro">
-  <view class="hero">
-    <view class="brand">报数机器人AI</view>
-    <view class="slogan">让团队日报更简单</view>
-    <view class="hero-desc">模板下发、成果填报、进度看板与数据分析，一个入口完成。</view>
+  <view class="banner">
+    <view class="brand-row">
+      <view class="brand-mark">报</view>
+      <view class="brand-text">
+        <view class="brand">报数机器人AI</view>
+        <view class="brand-sub">让团队日报更简单</view>
+      </view>
+      <view class="quick">
+        <view class="quick-item" bindtap="goAuth">介</view>
+        <view class="quick-item" bindtap="goAuth">功</view>
+        <view class="quick-item" bindtap="goAuth">登</view>
+      </view>
+    </view>
+    <view class="banner-desc">模板下发、成果填报、进度看板与数据分析，一个入口完成。</view>
   </view>
 
-  <view class="feature-card">
-    <view class="card-head">
-      <text class="card-title">核心功能</text>
-      <text class="card-count">{{features.length}} 项</text>
-    </view>
-    <view class="feature-item" wx:for="{{features}}" wx:key="title">
-      <view class="feature-no">{{index + 1 < 10 ? '0' : ''}}{{index + 1}}</view>
-      <view class="feature-main">
-        <view class="feature-title">{{item.title}}</view>
-        <view class="feature-desc">{{item.desc}}</view>
+  <view class="tools-wrapper">
+    <view class="tools">
+      <view class="tools-head">
+        <view class="tools-title">团队日报工作台</view>
+        <view class="tools-tip">功能概览</view>
+      </view>
+      <view class="tools-grid">
+        <view class="tool-item" wx:for="{{quickEntries}}" wx:key="label" bindtap="goAuth">
+          <view class="tool-icon" style="background: {{item.color}}">{{item.glyph}}</view>
+          <view class="tool-label">{{item.label}}</view>
+        </view>
       </view>
     </view>
   </view>
 
+  <view class="section">
+    <view class="section-head">
+      <view class="section-title">核心能力</view>
+      <view class="section-count">{{features.length}} 项</view>
+    </view>
+    <view class="notice-item" wx:for="{{features}}" wx:key="title">
+      <view class="notice-title">{{item.title}}</view>
+      <view class="notice-desc">{{item.desc}}</view>
+    </view>
+  </view>
+
+  <view class="section">
+    <view class="section-head">
+      <view class="section-title">使用流程</view>
+      <view class="section-count">三步完成</view>
+    </view>
+    <view class="flow-row">
+      <view class="flow-item" wx:for="{{steps}}" wx:key="step">
+        <view class="flow-no">{{item.step}}</view>
+        <view class="flow-text">{{item.text}}</view>
+      </view>
+    </view>
+  </view>
+
+  <swiper
+    class="show-swiper"
+    indicator-dots="{{true}}"
+    autoplay="{{true}}"
+    circular="{{true}}"
+    indicator-color="rgba(255,255,255,0.45)"
+    indicator-active-color="#ffffff"
+    interval="{{4200}}"
+    duration="{{400}}"
+  >
+    <swiper-item wx:for="{{slides}}" wx:key="title">
+      <view class="slide" style="background: {{item.bg}}">
+        <view class="slide-title">{{item.title}}</view>
+        <view class="slide-desc">{{item.desc}}</view>
+      </view>
+    </swiper-item>
+  </swiper>
+
+  <view class="divider">更多内容敬请期待</view>
+
   <view class="action-area">
-    <button class="enter-btn" bindtap="goAuth">登录 / 注册</button>
+    <button class="enter-btn" bindtap="goAuth">微信登录 / 注册团队</button>
     <view class="action-note">微信一键登录，首次使用可创建团队或用邀请码加入</view>
   </view>
 </view>
