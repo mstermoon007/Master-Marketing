@@ -1,3 +1,7 @@
+.page {
+  padding-bottom: 120rpx;
+}
+
 .record-item {
   margin-bottom: 20rpx;
 }

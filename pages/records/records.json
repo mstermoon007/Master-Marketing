@@ -1,3 +1,6 @@
 {
-  "navigationBarTitleText": "我的记录"
+  "navigationBarTitleText": "我的记录",
+  "usingComponents": {
+    "auth-panel": "/components/auth-panel/auth-panel"
+  }
 }

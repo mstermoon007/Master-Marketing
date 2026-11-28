@@ -30,11 +30,14 @@ Page({
   },
 
   onShow: async function () {
+    const app = getApp()
+    if (app && typeof app.syncTabBar === 'function') app.syncTabBar(2)
     this.setData({ authState: 'checking' })
     try {
       const ctx = await session.loadContext()
       if (!ctx.uid) {
         this.setData({ authState: 'signed-out', signedIn: false })
+        wx.switchTab({ url: '/pages/index/index' })
         return
       }
       this.setData({
@@ -115,10 +118,6 @@ Page({
 
   goTeamPage: function () {
     wx.navigateTo({ url: '/pages/team/team' })
-  },
-
-  backHome: function () {
-    wx.navigateTo({ url: '/pages/auth/auth' })
   },
 
   goReport: function () {

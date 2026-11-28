@@ -22,26 +22,30 @@ Page({
   },
 
   onShow: async function () {
+    const app = getApp()
+    if (app && typeof app.syncTabBar === 'function') app.syncTabBar(1)
     this.setData({ authState: 'checking', loading: true, errorText: '' })
     try {
       const ctx = await session.loadContext()
       if (!ctx.uid) {
         this.setData({ authState: 'signed-out', loading: false })
-        wx.navigateTo({ url: '/pages/auth/auth' })
+        this.setAuthTitle(true)
         return
       }
       if (!ctx.member || !ctx.team) {
         this.setData({ authState: 'ready', needTeam: true, loading: false })
+        this.setAuthTitle(true)
         return
       }
       await this.loadRecords(ctx)
     } catch (e) {
       if (!session.hasSession()) {
-        this.setData({ loading: false })
-        wx.navigateTo({ url: '/pages/auth/auth' })
+        this.setData({ authState: 'signed-out', loading: false })
+        this.setAuthTitle(true)
         return
       }
       this.setData({ authState: 'ready', loading: false, errorText: e.message || '加载失败' })
+      this.setAuthTitle(false)
     }
   },
 
@@ -79,13 +83,15 @@ Page({
       })
       this.buildTemplateOptions(records)
       this.applyFilters()
+      this.setAuthTitle(false)
     } catch (e) {
       if (!session.hasSession()) {
         this.setData({ authState: 'signed-out', loading: false })
-        wx.navigateTo({ url: '/pages/auth/auth' })
+        this.setAuthTitle(true)
         return
       }
       this.setData({ loading: false, errorText: e.message || '加载失败' })
+      this.setAuthTitle(false)
     }
   },
 
@@ -158,12 +164,13 @@ Page({
     this.applyFilters()
   },
 
-  goAuth: function () {
-    wx.navigateTo({ url: '/pages/auth/auth' })
+  onAuthNavigate: function (e) {
+    const app = getApp()
+    if (app && typeof app.goAuthTarget === 'function') app.goAuthTarget(e.detail.to, false)
   },
 
-  goTeam: function () {
-    wx.navigateTo({ url: '/pages/team/team' })
+  setAuthTitle: function (isAuth) {
+    wx.setNavigationBarTitle({ title: isAuth ? '登录 / 注册' : '我的记录' })
   },
 
   goEntryDate: function (date) {

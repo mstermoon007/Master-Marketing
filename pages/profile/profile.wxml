@@ -1,15 +1,7 @@
 <view class="page">
   <view wx:if="{{authState === 'checking'}}" class="empty">加载中…</view>
 
-  <!-- 未登录 -->
-  <block wx:elif="{{!signedIn}}">
-    <view class="center-page">
-      <view class="login-title">未登录</view>
-      <button class="btn-primary" bindtap="backHome">去登录</button>
-    </view>
-  </block>
-
-  <block wx:else>
+  <block wx:elif="{{signedIn}}">
     <view wx:if="{{errorText}}" class="card"><text class="sub">{{errorText}}</text></view>
     <view class="card" wx:if="{{member && team}}">
       <view class="menu-item" bindtap="goReport"><text>今日填报</text><text class="menu-arrow">›</text></view>

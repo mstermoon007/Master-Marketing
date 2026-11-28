@@ -1,18 +1,8 @@
 <view class="page">
   <view wx:if="{{loading}}" class="empty">加载中…</view>
 
-  <block wx:elif="{{authState === 'signed-out'}}">
-    <view class="center-page">
-      <view class="login-title">未登录</view>
-      <button class="btn-primary" bindtap="goAuth">去登录 / 注册</button>
-    </view>
-  </block>
-
-  <block wx:elif="{{needTeam}}">
-    <view class="center-page">
-      <view class="login-title">还没有加入团队</view>
-      <button class="btn-primary" bindtap="goTeam">去创建 / 加入团队</button>
-    </view>
+  <block wx:elif="{{authState === 'signed-out' || needTeam}}">
+    <auth-panel compact="{{true}}" bind:navigate="onAuthNavigate" />
   </block>
 
   <block wx:else>

@@ -1,0 +1,48 @@
+<view class="auth {{compact ? 'compact' : ''}}">
+  <view wx:if="{{checking}}" class="empty state-tip">正在检查登录状态…</view>
+
+  <block wx:else>
+    <view class="auth-hero">
+      <view class="hero-deco hero-deco-a"></view>
+      <view class="hero-deco hero-deco-b"></view>
+      <view class="hero-copy">
+        <view class="auth-title">登录 / 注册</view>
+        <view class="auth-desc">微信一键登录，开启团队日报</view>
+      </view>
+    </view>
+
+    <view class="auth-card">
+      <view class="card-head">
+        <view class="card-title">快速开始</view>
+      </view>
+
+      <block wx:if="{{signedIn && joinedTeam}}">
+        <view class="status-pill status-ok">已登录并加入团队</view>
+        <button class="primary-btn" bindtap="onReport">进入今日填报</button>
+        <button class="ghost-btn" bindtap="onTeam">切换 / 管理团队</button>
+      </block>
+
+      <block wx:elif="{{signedIn}}">
+        <view class="status-pill">已登录，等待加入团队</view>
+        <view class="status-desc">创建团队，或使用邀请码加入已有团队</view>
+        <button class="primary-btn" bindtap="onTeam">注册团队</button>
+      </block>
+
+      <block wx:else>
+        <button class="primary-btn" bindtap="onLogin" loading="{{busy}}" disabled="{{busy}}">微信一键登录</button>
+        <button class="ghost-btn" bindtap="onRegister" disabled="{{busy}}">注册团队 / 加入团队</button>
+        <view class="auth-hint">首次登录后将引导创建团队或输入邀请码，无需单独注册账号</view>
+      </block>
+
+      <view wx:if="{{errorText}}" class="error-text">{{errorText}}</view>
+    </view>
+
+    <view class="auth-notes">
+      <view class="note-item"><view class="note-mark">报</view><text>模板填报</text></view>
+      <view class="note-item"><view class="note-mark">板</view><text>进度看板</text></view>
+      <view class="note-item"><view class="note-mark">析</view><text>数据分析</text></view>
+    </view>
+
+    <view class="auth-foot" bindtap="onHome">返回首页 ›</view>
+  </block>
+</view>

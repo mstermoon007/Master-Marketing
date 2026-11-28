@@ -1,12 +1,12 @@
 Page({
   data: {
     features: [
-      { title: '快速填报', desc: '按模板填写当日成果，草稿自动保存，支持近 31 天补录。' },
-      { title: '模板下发', desc: '管理员配置字段与下发范围，发布后成员端实时跟随。' },
-      { title: '看板与报表', desc: '提交进度一目了然，按周期筛选并导出团队日报。' },
-      { title: '数据分析', desc: '指标与规则自动计算，输出结构化分析结果。' },
-      { title: '多工作空间', desc: '空间、部门、团队分层管理，角色权限彼此隔离。' },
-      { title: '消息提醒', desc: '订阅消息提醒填报与异常，重要节点不遗漏。' },
+      { title: '快速填报', glyph: '报', color: 'linear-gradient(135deg, #008c8c, #00a8a8)' },
+      { title: '模板下发', glyph: '模', color: 'linear-gradient(135deg, #2b8fd6, #4aa8e8)' },
+      { title: '进度看板', glyph: '板', color: 'linear-gradient(135deg, #f37021, #ff9a4d)' },
+      { title: '数据分析', glyph: '析', color: 'linear-gradient(135deg, #7a5bd6, #9c82ea)' },
+      { title: '多工作空间', glyph: '空', color: 'linear-gradient(135deg, #009e78, #35bd93)' },
+      { title: '消息提醒', glyph: '消', color: 'linear-gradient(135deg, #e05a75, #f3859a)' },
     ],
     quickEntries: [
       { glyph: '报', label: '快速填报', color: 'linear-gradient(135deg, #008c8c, #00a8a8)' },
@@ -41,6 +41,12 @@ Page({
       },
     ],
   },
+
+  onShow: function () {
+    const app = getApp()
+    if (app && typeof app.syncTabBar === 'function') app.syncTabBar(0)
+  },
+
   goAuth: function () {
     wx.navigateTo({ url: '/pages/auth/auth' })
   },
