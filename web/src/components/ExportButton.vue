@@ -6,6 +6,7 @@ import { downloadExport, saveBlob } from '../api/client'
 const props = defineProps<{
   payload: Record<string, unknown>
   filename: string
+  endpoint?: string
   disabled?: boolean
 }>()
 
@@ -15,7 +16,7 @@ async function run() {
   if (loading.value) return
   loading.value = true
   try {
-    const blob = await downloadExport(props.payload)
+    const blob = await downloadExport(props.payload, props.endpoint)
     saveBlob(blob, props.filename)
     ElMessage.success('导出已开始')
   } catch (e: any) {

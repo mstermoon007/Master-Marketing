@@ -173,6 +173,35 @@ def test_save_settings_rejects_empty_payload(monkeypatch):
         notify_handler.save_notification_settings(None, "u1", {"settings": {}})
 
 
+def test_get_settings_returns_four_types_with_template_status(monkeypatch):
+    """通知设置页依赖：四类通知的开关状态与模板配置状态必须同时返回。"""
+    monkeypatch.setattr(notify_handler, "_workspace_id", lambda *a, **k: "W1")
+    monkeypatch.setattr(notify_handler.notify, "list_settings", lambda *a, **k: [
+        {"type": "daily_remind", "typeText": "填报提醒", "enabled": True,
+         "configured": True, "updatedAt": "2026-11-18T00:00:00.000Z"},
+        {"type": "due_remind", "typeText": "截止提醒", "enabled": False,
+         "configured": False, "updatedAt": None},
+        {"type": "missing_remind", "typeText": "未提交提醒", "enabled": False,
+         "configured": False, "updatedAt": None},
+        {"type": "anomaly_alert", "typeText": "异常预警", "enabled": False,
+         "configured": True, "updatedAt": None},
+    ])
+    monkeypatch.setattr(notify_handler.notify, "template_status", lambda: {
+        "daily_remind": {"configured": True, "text": "填报提醒"},
+        "due_remind": {"configured": False, "text": "截止提醒"},
+        "missing_remind": {"configured": False, "text": "未提交提醒"},
+        "anomaly_alert": {"configured": True, "text": "异常预警"},
+    })
+
+    result = notify_handler.get_notification_settings(None, "u1", {"teamId": "T1"})
+    assert result["workspaceId"] == "W1"
+    assert [item["type"] for item in result["settings"]] == [
+        "daily_remind", "due_remind", "missing_remind", "anomaly_alert",
+    ]
+    assert result["templates"][0] == {"type": "daily_remind", "typeText": "填报提醒",
+                                      "configured": True}
+
+
 # ---------------------------------------------------------------- 运行监控与权限
 
 def test_runtime_monitor_aggregates(monkeypatch):

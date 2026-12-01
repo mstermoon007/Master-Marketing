@@ -51,6 +51,17 @@ P6_ACTIONS = {
     "listNotificationLogs", "getRuntimeMonitor",
 }
 
+# B1 新增的 3 个横向对比 action
+B1_ACTIONS = {
+    "runAnalysisCompare", "getAnalysisCompare", "listAnalysisComparisons",
+}
+
+# B2 新增的 1 个个人统计 action
+B2_ACTIONS = {"getMyStats"}
+
+# B4 新增的 2 个模板 diff / 字段字典 action
+B4_ACTIONS = {"diffTemplateVersions", "getTemplateFieldDictionary"}
+
 # listEntriesByUser 在旧云函数中零调用，审阅确认为死分支，本次清理未迁移
 REMOVED_DEAD_ACTIONS = {"listEntriesByUser"}
 
@@ -62,8 +73,9 @@ def test_all_legacy_actions_migrated():
 
 def test_all_actions_registered():
     assert set(HANDLERS) == (LEGACY_ACTIONS | P2_ACTIONS | P3_ACTIONS
-                             | P4_ACTIONS | P5_ACTIONS | P6_ACTIONS)
-    assert len(HANDLERS) == 52
+                             | P4_ACTIONS | P5_ACTIONS | P6_ACTIONS
+                             | B1_ACTIONS | B2_ACTIONS | B4_ACTIONS)
+    assert len(HANDLERS) == 58
 
 
 def test_action_metadata_complete():
@@ -75,7 +87,7 @@ def test_action_metadata_complete():
         assert meta.summary, meta.name
         assert meta.module in {
             "teams", "members", "templates", "entries", "audit", "tasks",
-            "analysis", "workspaces", "web", "notify",
+            "analysis", "compare", "stats", "workspaces", "web", "notify",
         }
         assert meta.handler is HANDLERS[meta.name]
         assert not (meta.web and meta.mini_only)
@@ -131,7 +143,8 @@ def test_json_column_mapping_covers_all_tables():
         "workspaces", "departments", "workspace_members",
         "teams", "members", "form_templates", "daily_entries", "audit_logs",
         "report_tasks", "analysis_metrics", "analysis_rules", "analysis_tasks",
-        "analysis_results", "analysis_findings", "web_login_tickets",
+        "analysis_results", "analysis_findings", "analysis_comparisons",
+        "web_login_tickets",
         "notification_settings", "notification_logs", "scheduler_heartbeats",
     }
     assert db.JSON_COLUMNS["workspaces"] == ["config"]
@@ -140,6 +153,7 @@ def test_json_column_mapping_covers_all_tables():
     assert db.JSON_COLUMNS["report_tasks"] == ["scope"]
     assert db.JSON_COLUMNS["analysis_rules"] == ["params"]
     assert db.JSON_COLUMNS["analysis_results"] == ["summary", "data_quality"]
+    assert db.JSON_COLUMNS["analysis_comparisons"] == ["team_ids", "summary"]
     assert db.JSON_COLUMNS["web_login_tickets"] == ["workspace_ids"]
     assert db.JSON_COLUMNS["notification_logs"] == ["payload"]
     assert db.JSON_COLUMNS["notification_settings"] == []
@@ -152,7 +166,7 @@ def test_schema_has_required_unique_keys():
         "uk_teams_team_id", "uk_members_team_user",
         "uk_tpl_team_id_ver", "uk_entry_team_user_date", "uk_task_team_key",
         "uk_metric_code_ver", "uk_rule_code_ver", "uk_analysis_idem",
-        "uk_result_task", "uk_finding_task_code", "uk_web_ticket",
+        "uk_result_task", "uk_finding_task_code", "uk_compare_idem", "uk_web_ticket",
         "uk_notification_setting", "uk_notify_dedupe", "uk_scheduler_job",
     ):
         assert key in sql

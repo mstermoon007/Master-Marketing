@@ -160,6 +160,15 @@ describe('downloadExport', () => {
     await expect(downloadExport({ teamId: 'T1' })).resolves.toBe(blob)
   })
 
+  it('可指定报表导出端点', async () => {
+    const blob = new Blob(['xlsx'])
+    fetchMock.mockResolvedValue(mockResponse(null, { contentType: 'application/vnd.ms-excel', blob }))
+
+    await downloadExport({ type: 'ranking' }, '/api/export/report')
+
+    expect(fetchMock.mock.calls[0][0]).toContain('/api/export/report')
+  })
+
   it('JSON 响应视为业务失败并抛出后端文案', async () => {
     fetchMock.mockResolvedValue(
       mockResponse({ ok: false, message: '导出范围过大' }, { status: 400 }),

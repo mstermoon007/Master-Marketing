@@ -1,0 +1,34 @@
+.tip {
+  margin-top: 12rpx;
+}
+
+.setting-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20rpx;
+  padding: 24rpx 0;
+  border-bottom: 2rpx solid var(--line);
+}
+
+.setting-row:last-of-type {
+  border-bottom: none;
+}
+
+.setting-main {
+  flex: 1;
+}
+
+.setting-name {
+  font-size: 30rpx;
+  font-weight: 600;
+  margin-bottom: 8rpx;
+}
+
+.setting-main .tag {
+  margin-right: 12rpx;
+}
+
+.auth-btn {
+  margin-top: 24rpx;
+}

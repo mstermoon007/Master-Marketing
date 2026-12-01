@@ -4,6 +4,7 @@ updateTemplateRow / deleteTemplateRow / nextVersion / publishTemplate
 import re
 
 from .. import db
+from ..services import template_diff
 from .common import BusinessError, audit, require_manager, require_member
 
 # 客户端可写的列白名单，防止越权字段/主键注入（对应方案 R1）
@@ -208,6 +209,42 @@ def publish_template(conn, uid, p):
                 published_by=uid, published_at=now)
 
 
+def diff_template_versions(conn, uid, p):
+    """对比同一模板两个版本；只读，权限要求团队管理员。"""
+    base_id = p.get("baseId")
+    target_id = p.get("targetId")
+    if not base_id or not target_id:
+        raise BusinessError("请选择两个模板版本")
+    base = db.get_doc(conn, "form_templates", base_id)
+    target = db.get_doc(conn, "form_templates", target_id)
+    if not base or not target:
+        raise BusinessError("模板版本不存在")
+    if base.get("team_id") != target.get("team_id"):
+        raise BusinessError("只能对比同一团队的模板版本")
+    if base.get("template_id") != target.get("template_id"):
+        raise BusinessError("请选择同一模板的不同版本")
+    require_manager(conn, uid, base["team_id"])
+    return template_diff.build_diff(base, target)
+
+
+def get_template_field_dictionary(conn, uid, p):
+    """汇总团队全部模板的字段字典与冲突；只读，权限要求团队管理员。"""
+    team_id = p.get("teamId")
+    if not team_id:
+        raise BusinessError("参数错误：team_id 缺失")
+    ctx = require_manager(conn, uid, team_id)
+    sql = "SELECT * FROM `form_templates` WHERE team_id = %s "
+    args = [ctx["team_id"]]
+    if ctx.get("workspace_id"):
+        sql += "AND workspace_id = %s "
+        args.append(ctx["workspace_id"])
+    sql += "ORDER BY template_id ASC, version DESC"
+    rows = db.rows_to_dicts(db.query(conn, sql, tuple(args)), "form_templates")
+    result = template_diff.build_dictionary(rows)
+    result["teamId"] = ctx["team_id"]
+    return result
+
+
 HANDLERS = {
     "listTemplates": list_templates,
     "listPublishedTemplates": list_published_templates,
@@ -217,4 +254,6 @@ HANDLERS = {
     "deleteTemplateRow": delete_template_row,
     "nextVersion": next_version,
     "publishTemplate": publish_template,
+    "diffTemplateVersions": diff_template_versions,
+    "getTemplateFieldDictionary": get_template_field_dictionary,
 }

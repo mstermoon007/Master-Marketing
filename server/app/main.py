@@ -10,6 +10,7 @@ P5 新增：
   POST /auth/web/ticket/status   -> 轮询状态，confirmed 时一次性发放 aud=web 令牌
   POST /auth/web/refresh         -> 续期 Web 令牌
   POST /api/export/entries       -> 导出 Excel（小程序或 Web 令牌均可）
+  POST /api/export/report        -> 导出团队周期/个人统计/空间排行/横向对比报表
 """
 import logging
 import re
@@ -358,4 +359,38 @@ def export_entries(
         return _json({"ok": False, "message": str(e)})
     except Exception:
         logger.exception("export entries failed")
+        return _json({"ok": False, "message": "导出失败，请稍后重试"}, status=500)
+
+
+@app.post("/api/export/report")
+def export_report(
+    body: Dict[str, Any],
+    authorization: Optional[str] = Header(default=None),
+) -> Any:
+    """导出汇总报表；权限由各报表 builder 按团队/空间范围判定。"""
+    claims = auth.extract_claims(authorization)
+    uid = claims.get("sub") if claims else None
+    if not claims or not uid:
+        return _json({"ok": False, "message": "登录已过期，请重新登录"}, status=401)
+    if claims.get("aud") not in (None, "mini", "web"):
+        return _json({"ok": False, "message": "登录凭证无效，请重新登录"}, status=401)
+
+    from .services import report_export
+
+    try:
+        with db.connection() as conn:
+            stream, filename = report_export.build_report_export(
+                conn, uid, body)
+        return StreamingResponse(
+            stream,
+            media_type=(
+                "application/vnd.openxmlformats-officedocument."
+                "spreadsheetml.sheet"
+            ),
+            headers={"Content-Disposition": 'attachment; filename="%s"' % filename},
+        )
+    except BusinessError as e:
+        return _json({"ok": False, "message": str(e)})
+    except Exception:
+        logger.exception("export report failed")
         return _json({"ok": False, "message": "导出失败，请稍后重试"}, status=500)

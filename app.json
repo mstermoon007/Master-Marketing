@@ -5,6 +5,8 @@
     "pages/report/report",
     "pages/records/records",
     "pages/profile/profile",
+    "pages/notification-settings/notification-settings",
+    "pages/stats/stats",
     "pages/team/team",
     "pages/admin/dashboard/dashboard",
     "pages/admin/tasks/tasks",

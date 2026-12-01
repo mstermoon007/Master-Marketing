@@ -124,6 +124,14 @@ Page({
     wx.navigateTo({ url: '/pages/report/report' })
   },
 
+  goNotificationSettings: function () {
+    wx.navigateTo({ url: '/pages/notification-settings/notification-settings' })
+  },
+
+  goStats: function () {
+    wx.navigateTo({ url: '/pages/stats/stats' })
+  },
+
   doSignOut: async function () {
     await session.signOut()
     wx.showToast({ title: '已退出', icon: 'success' })

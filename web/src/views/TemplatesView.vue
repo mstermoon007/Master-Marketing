@@ -1,11 +1,24 @@
 <script setup lang="ts">
-import { onMounted, reactive, ref, watch } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { callApi } from '../api/client'
 import PageHeader from '../components/PageHeader.vue'
+import TemplateFieldsEditor from '../components/TemplateFieldsEditor.vue'
 import { useWorkspaceStore } from '../stores/workspace'
-import type { TemplateRow } from '../api/types'
+import type {
+  TemplateFieldDictionary,
+  TemplateRow,
+  TemplateVersionDiff,
+} from '../api/types'
 import { today } from '../utils/date'
+import {
+  FIELD_TYPES,
+  STAT_TYPES,
+  parseFieldsText,
+  serializeFields,
+  validateFields,
+  type TemplateField,
+} from '../utils/templateFields'
 
 const ws = useWorkspaceStore()
 const rows = ref<TemplateRow[]>([])
@@ -23,6 +36,27 @@ const dialog = reactive({
   effectiveFrom: '',
   fieldsText: '[]',
 })
+
+const fieldTab = ref<'designer' | 'json'>('designer')
+const designerFields = ref<TemplateField[]>([])
+const designerErrors = ref<string[]>([])
+
+function syncDesigner() {
+  const parsed = parseFieldsText(dialog.fieldsText)
+  designerFields.value = parsed.fields
+  designerErrors.value = parsed.errors
+}
+
+function onDesignerChange(fields: TemplateField[]) {
+  designerFields.value = fields
+  designerErrors.value = validateFields(fields)
+  // 始终回写源码，避免设计器有校验错误时 JSON 仍停留在旧内容
+  dialog.fieldsText = serializeFields(fields)
+}
+
+function onFieldTabChange(name: string | number) {
+  if (name === 'designer') syncDesigner()
+}
 
 async function load() {
   if (!ws.currentTeamId) {
@@ -61,6 +95,8 @@ function openCreate() {
   dialog.entryMode = 'single'
   dialog.effectiveFrom = today()
   dialog.fieldsText = '[]'
+  fieldTab.value = 'designer'
+  syncDesigner()
   dialog.visible = true
 }
 
@@ -73,6 +109,8 @@ function openEdit(row: TemplateRow) {
   dialog.entryMode = row.entry_mode || 'single'
   dialog.effectiveFrom = row.effective_from || ''
   dialog.fieldsText = JSON.stringify(row.fields || [], null, 2)
+  fieldTab.value = 'designer'
+  syncDesigner()
   dialog.visible = true
 }
 
@@ -90,6 +128,8 @@ async function openNewVersion(row: TemplateRow) {
     dialog.entryMode = row.entry_mode || 'single'
     dialog.effectiveFrom = today()
     dialog.fieldsText = JSON.stringify(row.fields || [], null, 2)
+    fieldTab.value = 'designer'
+    syncDesigner()
     dialog.visible = true
   } catch (e: any) {
     ElMessage.error(e?.message || '获取版本失败')
@@ -97,13 +137,21 @@ async function openNewVersion(row: TemplateRow) {
 }
 
 async function saveDraft() {
-  let fields: unknown
-  try {
-    fields = JSON.parse(dialog.fieldsText || '[]')
-    if (!Array.isArray(fields)) throw new Error('fields 必须是数组')
-  } catch {
-    ElMessage.warning('字段定义必须是合法的 JSON 数组')
-    return
+  let fields: TemplateField[]
+  if (fieldTab.value === 'designer') {
+    const errors = validateFields(designerFields.value)
+    if (errors.length) {
+      ElMessage.warning(errors[0])
+      return
+    }
+    fields = designerFields.value
+  } else {
+    const parsed = parseFieldsText(dialog.fieldsText)
+    if (parsed.errors.length) {
+      ElMessage.warning(parsed.errors[0])
+      return
+    }
+    fields = parsed.fields
   }
   if (!dialog.templateId.trim() || !dialog.name.trim()) {
     ElMessage.warning('请填写模板标识与名称')
@@ -193,11 +241,137 @@ async function removeDraft(row: TemplateRow) {
     ElMessage.error(e?.message || '删除失败')
   }
 }
+
+interface TemplateGroup {
+  templateId: string
+  name: string
+  versions: TemplateRow[]
+}
+
+const diff = reactive({
+  visible: false,
+  loading: false,
+  templateId: '',
+  baseId: '',
+  targetId: '',
+  result: null as TemplateVersionDiff | null,
+})
+
+const dictionary = reactive({
+  visible: false,
+  loading: false,
+  result: null as TemplateFieldDictionary | null,
+})
+
+const templateGroups = computed<TemplateGroup[]>(() => {
+  const map: Record<string, TemplateGroup> = {}
+  rows.value.forEach((row) => {
+    if (!map[row.template_id]) {
+      map[row.template_id] = { templateId: row.template_id, name: row.name, versions: [] }
+    }
+    map[row.template_id].versions.push(row)
+  })
+  return Object.values(map).map((group) => {
+    const versions = group.versions.slice().sort((a, b) => Number(b.version) - Number(a.version))
+    return { ...group, name: versions[0]?.name || group.name, versions }
+  }).sort((a, b) => a.templateId.localeCompare(b.templateId))
+})
+
+const diffVersions = computed(
+  () => templateGroups.value.find((group) => group.templateId === diff.templateId)?.versions || [],
+)
+
+const TYPE_TEXT = Object.fromEntries(FIELD_TYPES.map((item) => [item.value, item.label])) as Record<string, string>
+const STAT_TEXT = Object.fromEntries(STAT_TYPES.map((item) => [item.value, item.label])) as Record<string, string>
+
+function typeText(values: string[]): string {
+  return (values || []).map((value) => TYPE_TEXT[value] || value).join(' / ') || '—'
+}
+
+function statText(values: string[]): string {
+  return (values || []).map((value) => STAT_TEXT[value] || value).join(' / ') || '—'
+}
+
+function joined(values: string[]): string {
+  return (values || []).filter(Boolean).join(' / ') || '—'
+}
+
+function onDiffTemplateChange() {
+  const versions = diffVersions.value
+  diff.targetId = versions[0]?.id || ''
+  diff.baseId = versions[1]?.id || versions[0]?.id || ''
+  diff.result = null
+}
+
+function openDiff() {
+  if (!ws.currentTeamId) {
+    ElMessage.warning('请先选择团队')
+    return
+  }
+  if (!rows.value.length) {
+    ElMessage.warning('暂无模板可对比')
+    return
+  }
+  diff.visible = true
+  if (!templateGroups.value.some((group) => group.templateId === diff.templateId)) {
+    const group = templateGroups.value.find((item) => item.versions.length >= 2)
+      || templateGroups.value[0]
+    diff.templateId = group?.templateId || ''
+    onDiffTemplateChange()
+  }
+}
+
+async function runDiff() {
+  if (!diff.baseId || !diff.targetId) {
+    ElMessage.warning('请选择两个版本')
+    return
+  }
+  if (diff.baseId === diff.targetId) {
+    ElMessage.warning('请选择两个不同版本')
+    return
+  }
+  diff.loading = true
+  try {
+    diff.result = await callApi<TemplateVersionDiff>('diffTemplateVersions', {
+      baseId: diff.baseId,
+      targetId: diff.targetId,
+    })
+  } catch (e: any) {
+    ElMessage.error(e?.message || '版本对比失败')
+  } finally {
+    diff.loading = false
+  }
+}
+
+async function loadDictionary() {
+  if (!ws.currentTeamId) return
+  dictionary.loading = true
+  try {
+    dictionary.result = await callApi<TemplateFieldDictionary>('getTemplateFieldDictionary', {
+      teamId: ws.currentTeamId,
+    })
+  } catch (e: any) {
+    ElMessage.error(e?.message || '字段字典加载失败')
+  } finally {
+    dictionary.loading = false
+  }
+}
+
+async function openDictionary() {
+  if (!ws.currentTeamId) {
+    ElMessage.warning('请先选择团队')
+    return
+  }
+  dictionary.visible = true
+  await loadDictionary()
+}
 </script>
 
 <template>
   <div class="page">
-    <PageHeader title="模板中心" description="草稿编辑、版本发布与停用">
+    <PageHeader title="模板中心" description="草稿编辑、版本发布、版本对比与字段字典">
+      <el-button @click="openDiff">版本对比</el-button>
+      <el-button @click="openDictionary">字段字典</el-button>
       <el-button type="primary" @click="openCreate">新建模板</el-button>
     </PageHeader>
 
@@ -236,7 +410,7 @@ async function removeDraft(row: TemplateRow) {
       </el-table>
     </el-card>
 
-    <el-dialog v-model="dialog.visible" :title="dialog.id ? '编辑草稿' : '新建模板草稿'" width="640px">
+    <el-dialog v-model="dialog.visible" :title="dialog.id ? '编辑草稿' : '新建模板草稿'" width="960px">
       <el-form label-width="96px">
         <el-form-item label="模板标识">
           <el-input v-model="dialog.templateId" :disabled="!!dialog.id" placeholder="如 daily_report" />
@@ -260,12 +434,30 @@ async function removeDraft(row: TemplateRow) {
           <el-input v-model="dialog.description" type="textarea" :rows="2" maxlength="512" />
         </el-form-item>
         <el-form-item label="字段定义">
-          <el-input
-            v-model="dialog.fieldsText"
-            type="textarea"
-            :rows="10"
-            placeholder='[{"fieldKey":"amount","label":"金额","type":"decimal","required":true}]'
-          />
+          <el-tabs v-model="fieldTab" class="field-tabs" @tab-change="onFieldTabChange">
+            <el-tab-pane label="字段设计器" name="designer">
+              <el-alert
+                v-if="designerErrors.length"
+                :title="designerErrors.join('；')"
+                type="warning"
+                :closable="false"
+                show-icon
+                class="field-errors"
+              />
+              <TemplateFieldsEditor
+                :model-value="designerFields"
+                @update:model-value="onDesignerChange"
+              />
+            </el-tab-pane>
+            <el-tab-pane label="JSON 源码" name="json">
+              <el-input
+                v-model="dialog.fieldsText"
+                type="textarea"
+                :rows="10"
+                placeholder='[{"fieldKey":"amount","label":"金额","type":"decimal","required":true}]'
+              />
+            </el-tab-pane>
+          </el-tabs>
         </el-form-item>
       </el-form>
       <template #footer>
@@ -273,5 +465,210 @@ async function removeDraft(row: TemplateRow) {
         <el-button type="primary" :loading="saving" @click="saveDraft">保存草稿</el-button>
       </template>
     </el-dialog>
+
+    <el-drawer v-model="diff.visible" title="模板版本对比" size="760px">
+      <el-form label-width="90px" class="diff-form">
+        <el-form-item label="模板">
+          <el-select v-model="diff.templateId" @change="onDiffTemplateChange">
+            <el-option
+              v-for="group in templateGroups"
+              :key="group.templateId"
+              :label="`${group.name}（${group.templateId}）`"
+              :value="group.templateId"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="基线版本">
+          <el-select v-model="diff.baseId">
+            <el-option
+              v-for="row in diffVersions"
+              :key="row.id"
+              :label="`v${row.version} · ${row.status}`"
+              :value="row.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="目标版本">
+          <el-select v-model="diff.targetId">
+            <el-option
+              v-for="row in diffVersions"
+              :key="row.id"
+              :label="`v${row.version} · ${row.status}`"
+              :value="row.id"
+            />
+          </el-select>
+        </el-form-item>
+        <el-form-item>
+          <el-button type="primary" :loading="diff.loading" @click="runDiff">开始对比</el-button>
+        </el-form-item>
+      </el-form>
+
+      <template v-if="diff.result">
+        <div class="diff-summary">
+          <el-tag type="success">新增 {{ diff.result.summary.added }}</el-tag>
+          <el-tag type="danger">删除 {{ diff.result.summary.removed }}</el-tag>
+          <el-tag type="warning">修改 {{ diff.result.summary.modified }}</el-tag>
+          <span class="muted">未变 {{ diff.result.summary.unchanged }}</span>
+        </div>
+
+        <div class="diff-title">版本信息</div>
+        <el-table :data="diff.result.meta" size="small">
+          <el-table-column prop="label" label="属性" width="100" />
+          <el-table-column prop="baseText" label="基线" />
+          <el-table-column prop="targetText" label="目标" />
+          <el-table-column label="状态" width="90">
+            <template #default="{ row }">
+              <el-tag :type="row.changed ? 'warning' : 'info'" size="small">
+                {{ row.changed ? '已变更' : '未变' }}
+              </el-tag>
+            </template>
+          </el-table-column>
+        </el-table>
+
+        <div class="diff-grid">
+          <div>
+            <div class="diff-title">新增字段（{{ diff.result.summary.added }}）</div>
+            <el-table :data="diff.result.added" size="small" empty-text="无新增字段">
+              <el-table-column prop="fieldKey" label="字段" min-width="110" />
+              <el-table-column prop="label" label="名称" min-width="110" />
+              <el-table-column prop="typeText" label="类型" width="90" />
+            </el-table>
+          </div>
+          <div>
+            <div class="diff-title">删除字段（{{ diff.result.summary.removed }}）</div>
+            <el-table :data="diff.result.removed" size="small" empty-text="无删除字段">
+              <el-table-column prop="fieldKey" label="字段" min-width="110" />
+              <el-table-column prop="label" label="名称" min-width="110" />
+              <el-table-column prop="typeText" label="类型" width="90" />
+            </el-table>
+          </div>
+        </div>
+
+        <div class="diff-title">修改字段（{{ diff.result.summary.modified }}）</div>
+        <el-table :data="diff.result.modified" size="small" empty-text="无修改字段">
+          <el-table-column prop="fieldKey" label="字段" width="130" />
+          <el-table-column label="变更内容">
+            <template #default="{ row }">
+              <div v-for="change in row.changes" :key="change.property" class="diff-change">
+                <span class="muted">{{ change.label }}：</span>
+                {{ change.baseText }} → {{ change.targetText }}
+              </div>
+            </template>
+          </el-table-column>
+        </el-table>
+      </template>
+      <el-empty v-else description="选择两个版本后开始对比" />
+    </el-drawer>
+
+    <el-drawer v-model="dictionary.visible" title="字段字典" size="820px">
+      <div v-if="dictionary.result" class="diff-summary">
+        <el-tag>模板 {{ dictionary.result.templateCount }}</el-tag>
+        <el-tag>字段 {{ dictionary.result.fieldCount }}</el-tag>
+        <el-tag :type="dictionary.result.conflictFieldCount ? 'warning' : 'success'">
+          冲突字段 {{ dictionary.result.conflictFieldCount }}
+        </el-tag>
+        <span class="muted">冲突项 {{ dictionary.result.conflictCount }}</span>
+      </div>
+      <el-table
+        v-loading="dictionary.loading"
+        :data="dictionary.result?.fields || []"
+        size="small"
+        empty-text="暂无字段"
+      >
+        <el-table-column type="expand">
+          <template #default="{ row }">
+            <div class="dict-versions">
+              <el-tag
+                v-for="item in row.versions"
+                :key="`${item.templateId}-${item.version}`"
+                size="small"
+              >
+                {{ item.templateId }} v{{ item.version }} · {{ item.label }}
+                <span v-if="item.unit">（{{ item.unit }}）</span>
+                · {{ item.statType }}
+              </el-tag>
+            </div>
+          </template>
+        </el-table-column>
+        <el-table-column prop="fieldKey" label="字段标识" min-width="130" />
+        <el-table-column label="名称" min-width="120">
+          <template #default="{ row }">{{ joined(row.labels) }}</template>
+        </el-table-column>
+        <el-table-column label="类型" width="110">
+          <template #default="{ row }">{{ typeText(row.types) }}</template>
+        </el-table-column>
+        <el-table-column label="单位" width="100">
+          <template #default="{ row }">{{ joined(row.units) }}</template>
+        </el-table-column>
+        <el-table-column label="统计口径" width="120">
+          <template #default="{ row }">{{ statText(row.statTypes) }}</template>
+        </el-table-column>
+        <el-table-column label="使用" width="120">
+          <template #default="{ row }">{{ row.templateCount }} 模板 / {{ row.usageCount }} 版本</template>
+        </el-table-column>
+        <el-table-column label="冲突" min-width="220">
+          <template #default="{ row }">
+            <el-tag
+              v-for="conflict in row.conflicts"
+              :key="conflict.property"
+              type="warning"
+              size="small"
+              class="conflict-tag"
+            >{{ conflict.message }}</el-tag>
+            <span v-if="!row.conflicts.length" class="muted">无</span>
+          </template>
+        </el-table-column>
+      </el-table>
+    </el-drawer>
   </div>
 </template>
+
+<style scoped>
+.field-tabs {
+  width: 100%;
+}
+
+.field-errors {
+  margin-bottom: 10px;
+}
+
+.diff-form {
+  max-width: 520px;
+}
+
+.diff-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.diff-title {
+  margin: 18px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.diff-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+
+.diff-change {
+  line-height: 1.7;
+  font-size: 12px;
+}
+
+.dict-versions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 8px 12px;
+}
+
+.conflict-tag {
+  margin: 2px 6px 2px 0;
+}
+</style>

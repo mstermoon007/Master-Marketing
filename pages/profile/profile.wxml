@@ -33,6 +33,18 @@
       </view>
     </view>
 
+    <!-- 通知设置 -->
+    <view class="card" wx:if="{{team}}">
+      <view class="menu-item" bindtap="goStats">
+        <text>我的统计</text>
+        <text class="menu-arrow">›</text>
+      </view>
+      <view class="menu-item" bindtap="goNotificationSettings">
+        <text>通知设置</text>
+        <text class="menu-arrow">›</text>
+      </view>
+    </view>
+
     <!-- 管理入口 -->
     <view class="card" wx:if="{{isManager}}">
       <view class="card-title">管理功能</view>

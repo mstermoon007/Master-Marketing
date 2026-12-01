@@ -1,7 +1,7 @@
 # 报数机器人AI · 服务端部署说明
 
 自有服务端（Python 3 + FastAPI + MySQL 8），替代原微信云开发云函数。
-对外保持同一套 `action + payload` 契约，小程序端 15 个页面共用同一套 action。
+对外保持同一套 `action + payload` 契约，小程序端 17 个页面共用同一套 action。
 
 > 项目总览见 [`../README.md`](../README.md)，完整接口/数据表/回归清单见 [`../docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md)。
 > 本文件只讲**服务端部署与运维**，接口与字段约定以开发文档为准。
@@ -10,16 +10,16 @@
 
 | 路径 | 说明 |
 |---|---|
-| `app/main.py` | FastAPI 应用：`/auth/login`、`/auth/web/*`、`/api`、`/api/export/entries`、`/health` |
+| `app/main.py` | FastAPI 应用：`/auth/login`、`/auth/web/*`、`/api`、`/api/export/entries`、`/api/export/report`、`/health` |
 | `app/auth.py` | `code2session` + 小程序/Web 双 aud JWT 签发/验签 |
 | `app/config.py` | 环境变量 + 启动时密钥校验 |
 | `app/db.py` | MySQL 连接、字符串主键、JSON 列、标识符白名单 |
-| `app/handlers/` | 52 个在用业务 action（团队/成员/模板/录入/任务/分析/组织/审计/Web/通知） |
-| `app/services/` | 应提交口径、指标计算、规则引擎、分析执行、组织权限、微信客户端、Excel 导出、通知与调度（单点实现） |
+| `app/handlers/` | 58 个在用业务 action（团队/成员/模板/录入/任务/分析/对比/统计/组织/审计/Web/通知） |
+| `app/services/` | 应提交口径、指标计算、规则引擎、分析执行、组织权限、微信客户端、Excel 导出、报表导出、通知与调度（单点实现） |
 | `app/init_db.py` | 幂等建表入口 |
 | `pyproject.toml` | ruff / mypy 配置（静态检查规则基线） |
 | `requirements-dev.txt` | 开发与 CI 依赖：`ruff`、`mypy`（生产镜像不安装） |
-| `sql/schema.sql` | 18 张表全量 DDL + 唯一索引（全新安装用） |
+| `sql/schema.sql` | 19 张表全量 DDL + 唯一索引（全新安装用） |
 | `sql/migrate_p2_report_tasks.sql` | P2 增量迁移：填报任务表（存量库用，幂等） |
 | `sql/migrate_p3_analysis.sql` | P3 增量迁移：分析引擎 5 张表（存量库用，幂等，依赖 P2） |
 | `sql/migrate_p4_workspaces.sql` | P4 增量迁移：工作空间/部门/空间成员 + 冗余 `workspace_id`（幂等，依赖 P3） |
@@ -34,6 +34,8 @@
 | `sql/migrate_p7_notify_scope_rollback.sql` | P7 回滚：重建旧唯一键（有损，重复通知存在时失败） |
 | `sql/migrate_p8_analysis_workspace.sql` | P8 增量迁移：分析任务补 `workspace_id`，运行监控免 JOIN（幂等，依赖 P3/P4） |
 | `sql/migrate_p8_analysis_workspace_rollback.sql` | P8 回滚：删除列与索引（丢失历史空间归属快照） |
+| `sql/migrate_p9_analysis_comparisons.sql` | P9 增量迁移：横向对比表（幂等，依赖 P3/P4） |
+| `sql/migrate_p9_analysis_comparisons_rollback.sql` | P9 回滚：仅删除 `analysis_comparisons`，不影响基础分析数据 |
 | `tests/` | 契约、鉴权与业务流程单元测试（不依赖真实 MySQL）；`test_db_integration.py` 为可选真实 MySQL 集成测试 |
 | `finish.sh` | 8 项验证（项目根执行）；只验证，不修改或删除任何文件 |
 
@@ -44,7 +46,7 @@ cd server
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env      # 填入 DB / WX_APPID / WX_SECRET / JWT_SECRET
-python -m app.init_db     # 建库建表（全新安装：18 张表，幂等）
+python -m app.init_db     # 建库建表（全新安装：19 张表，幂等）
 python -m pytest -q       # 部署前回归
 python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
 ```
@@ -104,6 +106,10 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
 # P8：分析任务补空间归属，运行监控免 JOIN（依赖 P3/P4）
 docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
   < sql/migrate_p8_analysis_workspace.sql
+
+# P9：横向对比结果表（依赖 P3/P4）
+docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
+  < sql/migrate_p9_analysis_comparisons.sql
 ```
 
 - 上述增量脚本均幂等：重复执行不报错、不丢数据，可在部署流水线里反复跑。
@@ -115,11 +121,13 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
   - P5 的 `web_login_tickets_exists` 应为 `1`。
   - P6 的 `notification_tables_exists` 应为 `2`，`uk_notify_dedupe_exists` / `uk_notification_setting_exists` 均应为 `3`（唯一键列数）；心跳迁移的 `scheduler_heartbeat_table_exists` / `uk_scheduler_job_exists` 均应为 `1`；P7 的 `scope_key_column_exists` / `uk_notify_dedupe_has_scope` 均应为 `1`，`backfill_pending_rows` 应为 `0`。
   - P8 的 `analysis_workspace_column_exists` / `idx_analysis_ws_time_exists` 均应为 `1`，`backfill_pending_rows` 应为 `0`。
+  - P9 的 `analysis_comparisons_exists` / `uk_compare_idem_exists` 均应为 `1`。
 - P4 回滚（`migrate_p4_rollback.sql`）**有损**：删除三张组织表与全部 P4 新增列，执行前必须全库备份并先把应用回退到 P3。
 - P5 回滚（`migrate_p5_rollback.sql`）只删除 `web_login_tickets`，业务数据不受影响；建议先下线 Web 静态站点。
 - P6 回滚（`migrate_p6_rollback.sql`）只删除 `notification_settings` / `notification_logs`；心跳回滚（`migrate_p6_heartbeat_rollback.sql`）只删除 `scheduler_heartbeats`。两者执行前都先停调度容器（`docker compose stop scheduler`），避免调度器写已删除表。
 - P7 回滚（`migrate_p7_notify_scope_rollback.sql`）**有损**：旧唯一键比新键严格，若同一用户同一周期已在多个团队各发过通知，重建旧键会冲突；执行前先跑脚本头部注释里的重复检查 SQL。
 - P8 回滚（`migrate_p8_analysis_workspace_rollback.sql`）只删列与索引，但会丢失任务创建时的空间归属快照；回滚前先把应用退到 P7 版本并备份 `analysis_tasks`。
+- P9 回滚（`migrate_p9_analysis_comparisons_rollback.sql`）只删除横向对比表，基础分析任务/结果不受影响。
 - 自检数字不符即视为迁移未生效，先排查再启动服务。
 - 非 Docker 部署把 `docker compose exec -T mysql mysql ...` 换成 `mysql -h <host> -u <user> -p <db>` 即可，脚本内含 `SET NAMES utf8mb4;`。
 
@@ -144,7 +152,7 @@ docker stop jinribao_it_mysql
 
 - 未设置 `TEST_MYSQL_URL` 时整份文件自动跳过，`python -m pytest -q` 行为不变；`finish.sh` 也只在设置了该变量时才执行它。
 - **`TEST_MYSQL_URL` 必须指向一次性库**：测试开头执行 `DROP DATABASE`。脚本会拒绝 `jinribao` / `mysql` / `sys` / `information_schema` / `performance_schema`。
-- 覆盖范围：schema 建出 18 张表；p2–p8 迁移各执行两次仍成功且结构正确；关键唯一索引列顺序；通知去重按团队隔离、同团队幂等；订阅设置 upsert 只留一行；`analysis_tasks.workspace_id` 列与索引。
+- 覆盖范围：schema 建出 19 张表；p2–p9 迁移各执行两次仍成功且结构正确；关键唯一索引列顺序；通知去重按团队隔离、同团队幂等；订阅设置 upsert 只留一行；`analysis_tasks.workspace_id` 列与索引；`analysis_comparisons` 幂等键与索引。
 - 首次拉取镜像需联网；CI 里可用 `services: mysql:8` 提供同样的库，并注入 `TEST_MYSQL_URL`。
 
 ## Web 管理后台（P5）
@@ -201,7 +209,7 @@ npm run build                   # 产物在 web/dist/
 
   然后在 `/auth/login`、`/auth/web/ticket*` 的 `location` 内加 `limit_req zone=jinribao_auth burst=10 nodelay;`（票据端点用 `jinribao_ticket`）。
 - **真实 IP 只信任内网反代**：仅当直连方是回环/内网（Nginx、Docker 网关）时才采用 `X-Real-IP`；Nginx 必须用 `$remote_addr` 覆盖该头，公网直连伪造无效。
-- **令牌最小权限**：`/api` 校验 `aud` 与 Web 白名单；`/api/export/entries` 拒绝未知 `aud`；`/auth/web/refresh` 仅接受 `aud=web` 且必须含 `sub`，缺失一律 `401`。
+- **令牌最小权限**：`/api` 校验 `aud` 与 Web 白名单；`/api/export/entries` 与 `/api/export/report` 拒绝未知 `aud`；`/auth/web/refresh` 仅接受 `aud=web` 且必须含 `sub`，缺失一律 `401`。
 - 所有 SQL 参数化；写入字段走白名单，防止主键与归属字段被客户端改写。
 - 管理端操作全部经 `require_manager` 校验，不依赖前端隐藏按钮；审计 `log` 校验团队归属。
 - 模板发布必须走 `publishTemplate`；`createDraft` 强制 draft，`updateTemplateRow` 只允许停用为 archived。发布保留草稿里设定的 `effective_from`，不用前端 today 覆盖。
@@ -218,7 +226,7 @@ npm run build                   # 产物在 web/dist/
 - `publishTemplate` 在事务内 `SELECT ... FOR UPDATE` 锁团队行，冲突时把草稿 `version` 顺延到 `MAX(version)+1`，避免并发发布撞 `uk_tpl_team_id_ver`。
 - **Web / 小程序令牌隔离（P5）**：`aud` 区分 `web` 与 `mini`；Web 令牌仅能调用显式白名单 action，小程序令牌不能续期 Web 会话。
 - **扫码票据一次性**：`SELECT ... FOR UPDATE` + `confirmed → consumed` 事务消费，重复轮询不会重复发令牌；5 分钟过期，创建新票据时清理 24 小时前历史行。
-- **Excel 导出**：`POST /api/export/entries` 复用 `require_manager`，列头与数据页一致；上限 50000 行，超过提示缩小范围。
+- **Excel 导出**：`POST /api/export/entries` 复用 `require_manager`，列头与数据页一致；上限 50000 行，超过提示缩小范围。`POST /api/export/report` 支持团队周期/个人统计/排行/横向对比四类报表，口径复用 dataset/metrics/personal/compare，空分母显示「数据不足」。
 
 ## 响应契约（速查）
 
@@ -241,6 +249,9 @@ POST /auth/web/refresh   # Bearer aud=web token
 
 POST /api/export/entries  {"teamId": "...", "startDate": "YYYY-MM-DD", "endDate": "YYYY-MM-DD"}
  -> xlsx 二进制流（Content-Disposition: attachment）
+
+POST /api/export/report   {"type": "team|personal|ranking|compare", ...}
+ -> xlsx 二进制流（团队周期/个人统计/排行/横向对比）
 ```
 
 `401` 表示登录过期，前端 `utils/http.js` 会清理本地登录态并引导重新登录；Web 端 `api/client.ts` 同样会跳回 `/login`。

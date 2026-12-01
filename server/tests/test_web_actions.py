@@ -41,6 +41,22 @@ def _patch_confirm_db(monkeypatch, row, managed_spaces):
     return updates
 
 
+# ---------------------------------------------------------------- Web 白名单
+
+def test_web_whitelist_covers_member_and_analysis_management():
+    """Web 后台团队成员管理与分析执行放开，但填报类 action 仍必须拒绝。"""
+    from app.handlers import WEB_ACTIONS
+
+    for name in ("listMembers", "updateMember", "removeMember",
+                 "runAnalysis", "retryAnalysisTask",
+                 "runAnalysisCompare", "getAnalysisCompare", "listAnalysisComparisons",
+                 "diffTemplateVersions", "getTemplateFieldDictionary"):
+        assert name in WEB_ACTIONS, name
+    for name in ("saveEntry", "getMyEntry", "listMyEntries", "log",
+                 "confirmWebLogin", "getMyStats"):
+        assert name not in WEB_ACTIONS, name
+
+
 # ---------------------------------------------------------------- confirmWebLogin
 
 def test_confirm_login_marks_ticket_and_returns_spaces(monkeypatch):

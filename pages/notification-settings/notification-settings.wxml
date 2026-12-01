@@ -1,0 +1,48 @@
+<view class="page">
+  <view wx:if="{{authState === 'checking'}}" class="empty">加载中…</view>
+
+  <block wx:elif="{{authState === 'signed-out'}}">
+    <view class="card">
+      <view class="card-title">登录后设置通知</view>
+      <view class="sub">通知设置与本人账号绑定，请先完成微信登录。</view>
+      <button class="btn-primary auth-btn" bindtap="goAuth">去登录</button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view wx:if="{{errorText}}" class="card">
+      <view class="sub">{{errorText}}</view>
+      <button wx:if="{{!teamId}}" class="btn-ghost auth-btn" bindtap="goTeam">创建 / 加入团队</button>
+    </view>
+
+    <view class="card" wx:if="{{teamId}}">
+      <view class="card-title">通知设置</view>
+      <view class="weak">
+        当前空间：{{workspaceName || teamName}}{{workspaceName && teamName ? ' · ' + teamName : ''}}
+      </view>
+      <view class="weak tip">已配置模板 {{configuredCount}} 类；未配置的类型只会记录跳过，不会发送。</view>
+
+      <view class="setting-row" wx:for="{{settings}}" wx:key="type">
+        <view class="setting-main">
+          <view class="setting-name">{{item.typeText}}</view>
+          <view class="weak">
+            <text class="tag {{item.configured ? 'tag-ok' : 'tag-gray'}}">{{item.configured ? '模板已配置' : '模板未配置'}}</text>
+            <text class="tag {{item.enabled ? 'tag-brand' : 'tag-gray'}}">{{item.enabled ? '已开启' : '未开启'}}</text>
+          </view>
+        </view>
+        <switch
+          checked="{{item.enabled}}"
+          disabled="{{!item.configured}}"
+          data-type="{{item.type}}"
+          bindchange="toggleSetting"
+          color="#008c8c"
+        />
+      </view>
+
+      <button class="btn-ghost auth-btn" bindtap="reauthorize">重新授权微信通知</button>
+      <view class="weak tip">
+        微信订阅授权需在点击后弹窗确认；多次点击可分批覆盖全部通知类型。
+      </view>
+    </view>
+  </block>
+</view>

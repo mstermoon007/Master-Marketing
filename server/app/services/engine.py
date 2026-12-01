@@ -128,6 +128,12 @@ def _runtime(conn):
     return metric_version, rule_version, params
 
 
+def runtime_versions(conn):
+    """对外暴露当前生效的指标/规则版本，供横向对比等编排层复用。"""
+    metric_version, rule_version, _ = _runtime(conn)
+    return metric_version, rule_version
+
+
 def list_metrics(conn):
     rows = db.rows_to_dicts(
         db.query(conn, "SELECT * FROM `analysis_metrics` WHERE status = 'active'"),

@@ -76,6 +76,15 @@ async function publishTemplate(id) {
   return callApi('publishTemplate', { id: id, today: dateUtil.today() })
 }
 
+// 模板版本对比 / 字段字典（B4，Web 管理端只读）
+async function diffTemplateVersions(baseId, targetId) {
+  return callApi('diffTemplateVersions', { baseId: baseId, targetId: targetId })
+}
+
+async function getTemplateFieldDictionary(teamId) {
+  return callApi('getTemplateFieldDictionary', { teamId: teamId })
+}
+
 function sortTemplates(a, b) {
   if (a.effective_from === b.effective_from) return Number(b.version) - Number(a.version)
   return (b.effective_from || '') > (a.effective_from || '') ? 1 : -1
@@ -168,6 +177,24 @@ async function getAnalysisOverview(teamId) {
   return callApi('getAnalysisOverview', { teamId: teamId })
 }
 
+// 横向对比（B1）：workspace 级；teamIds 为空时对比权限范围内全部团队
+async function runAnalysisCompare(params) {
+  return callApi('runAnalysisCompare', params || {})
+}
+
+async function getAnalysisCompare(id) {
+  return callApi('getAnalysisCompare', { id: id })
+}
+
+async function listAnalysisComparisons(workspaceId, limit) {
+  return callApi('listAnalysisComparisons', { workspaceId: workspaceId, limit: limit || 20 })
+}
+
+// 个人统计（B2）：口径全部由服务端 services.expected 计算
+async function getMyStats(teamId, from, to) {
+  return callApi('getMyStats', { teamId: teamId, from: from, to: to })
+}
+
 // ---------- 工作空间（P4）----------
 // 一人可属多个空间；切换与列表统一走服务端校验，跨空间访问会被拒绝。
 async function listMyWorkspaces() {
@@ -205,6 +232,11 @@ async function saveNotificationSettings(teamId, settings) {
 // 订阅授权所需的模板 ID；唯一来源是服务端 WX_TMPL_*，小程序只做缓存
 async function getSubscribeTemplates() {
   return callApi('getSubscribeTemplates', {})
+}
+
+// 本人在当前空间的四类订阅开关与模板配置状态
+async function getNotificationSettings(teamId) {
+  return callApi('getNotificationSettings', { teamId: teamId || '' })
 }
 
 // ---------- 录入 ----------
@@ -274,6 +306,8 @@ module.exports = {
   deleteTemplateRow,
   publishTemplate,
   nextVersion,
+  diffTemplateVersions,
+  getTemplateFieldDictionary,
   getActiveTemplate,
   getEffectiveTemplates,
   inScope,
@@ -289,11 +323,16 @@ module.exports = {
   getAnalysisTask,
   listAnalysisFindings,
   getAnalysisOverview,
+  runAnalysisCompare,
+  getAnalysisCompare,
+  listAnalysisComparisons,
+  getMyStats,
   listMyWorkspaces,
   switchWorkspace,
   confirmWebLogin,
   createWorkspace,
   saveNotificationSettings,
+  getNotificationSettings,
   getSubscribeTemplates,
   getMyEntry,
   saveEntry,

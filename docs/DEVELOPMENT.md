@@ -108,9 +108,9 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | 路径 | 职责 | 改动约束 |
 |---|---|---|
 | `app.js` / `app.json` / `app.wxss` | 全局入口、页面注册、全局导航标题、主题变量 | 新增页面须注册 `app.json` |
-| `pages/` | 15 个页面：index（功能介绍）/ auth（登录注册）/ report（填报）/ records / profile / team + login-confirm + admin 下 8 页（含 tasks） | 只做 UI 与交互 |
+| `pages/` | 17 个页面：index（功能介绍）/ auth（登录注册）/ report（填报）/ records / profile / notification-settings（通知设置）/ stats（我的统计）/ team + login-confirm + admin 下 8 页（含 tasks） | 只做 UI 与交互 |
 | `components/dynamic-form/` | 动态表单组件（按模板 fields 渲染） | 字段契约见 §6 |
-| `utils/store.js` | 按需封装业务 action + `getActiveTemplate` / `getEffectiveTemplates` / `inScope` + `listTeamEntries` 自动翻页 | 服务端 52 个 action 签名冻结 |
+| `utils/store.js` | 按需封装业务 action + `getActiveTemplate` / `getEffectiveTemplates` / `inScope` + `listTeamEntries` 自动翻页 | 服务端 58 个 action 签名冻结 |
 | `utils/http.js` | `wx.request`、Bearer、401 拦截、token 存储（含内存兜底） | 传输层唯一入口 |
 | `utils/session.js` | 登录、上下文 `loadContext()`、团队/空间切换、退出、401 钩子 | 本地只存 token、openid 与当前 team_id |
 | `utils/config.js` | `RELEASE_BASE` / `DEV_BASE` / 超时 | 上线前必改 |
@@ -121,18 +121,18 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 
 | 路径 | 职责 |
 |---|---|
-| `web/` | Vue 3 管理后台（Vite + TS + Element Plus + Pinia），与 API 同域部署 |
+| `web/` | Vue 3 管理后台（Vite + TS + Element Plus + Pinia），与 API 同域部署；含工作台/组织/模板/任务/数据/分析/通知记录/审计 |
 | `web/src/utils/storage.ts` | token / 工作空间 / 团队本地存储键与统一清理 |
 
 ### 服务端（`server/`）
 
 | 路径 | 职责 |
 |---|---|
-| `app/main.py` | FastAPI：`/auth/login`、`/auth/web/*`、`/api`、`/api/export/entries`、`/health` |
+| `app/main.py` | FastAPI：`/auth/login`、`/auth/web/*`、`/api`、`/api/export/entries`、`/api/export/report`、`/health` |
 | `app/auth.py` | `code2session`、小程序/Web 双 aud JWT 签发/验签、`extract_claims` |
 | `app/config.py` | 环境变量集中读取 + 启动时密钥校验 |
 | `app/db.py` | 连接、24 位 hex 主键、JSON 列序列化、标识符白名单 |
-| `app/handlers/` | `common.py` + 10 个业务模块 + `registry.py`（52 个 action 元数据与派生白名单）+ `__init__.py` 门面（52 个 action + `WEB_ACTIONS` 白名单） |
+| `app/handlers/` | `common.py` + 12 个业务模块 + `registry.py`（58 个 action 元数据与派生白名单）+ `__init__.py` 门面（58 个 action + `WEB_ACTIONS` 白名单） |
 | `app/services/expected.py` | 应提交口径唯一实现（任务优先，无任务回退模板范围） |
 | `app/services/org.py` | 组织与权限唯一实现（空间/部门/有效角色/读写判定） |
 | `app/services/wechat.py` | access_token 内存缓存 + 无限制小程序码（P5）+ 订阅消息发送（P6） |
@@ -140,9 +140,11 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | `app/services/scheduler.py` | 调度作业定义与 `parse_hm` / `with_conn` 公共工具（P6）；应用内启动入口 |
 | `app/scheduler_worker.py` | 独立调度进程入口 `python -m app.scheduler_worker`，阻塞式调度 + 优雅停止（P6） |
 | `app/services/export.py` | 团队日报 Excel 导出（openpyxl write_only，上限 5 万行） |
+| `app/services/report_export.py` | B3 报表导出：团队周期（汇总/每日/成员/字段/质量/异常）、个人统计、空间/部门排行、横向对比快照；口径复用 dataset/metrics/personal/compare |
+| `app/services/template_diff.py` | B4 模板版本 Diff 与字段字典（纯函数）：字段/元信息差异、跨模板冲突检测；权限与数据加载在 `handlers/templates.py` |
 | `app/init_db.py` | 按 `sql/schema.sql` 幂等建表 |
-| `sql/schema.sql` | 18 张表 DDL + 唯一索引；增量迁移见 `sql/migrate_p2_report_tasks.sql`、`migrate_p3_analysis.sql`、`migrate_p4_workspaces.sql`、`migrate_p5_web_tickets.sql`、`migrate_p6_notifications.sql`、`migrate_p6_heartbeat.sql`、`migrate_p7_notify_scope.sql`、`migrate_p8_analysis_workspace.sql` |
-| `tests/test_contract.py` / `test_baseline.py` / `test_org.py` / `test_web_auth.py` / `test_web_actions.py` / `test_notify.py` | action 对账、基线回归、P4 隔离、P5 扫码登录与导出、P6 通知去重与监控 |
+| `sql/schema.sql` | 19 张表 DDL + 唯一索引；增量迁移见 `sql/migrate_p2_report_tasks.sql`、`migrate_p3_analysis.sql`、`migrate_p4_workspaces.sql`、`migrate_p5_web_tickets.sql`、`migrate_p6_notifications.sql`、`migrate_p6_heartbeat.sql`、`migrate_p7_notify_scope.sql`、`migrate_p8_analysis_workspace.sql`、`migrate_p9_analysis_comparisons.sql` |
+| `tests/test_contract.py` / `test_baseline.py` / `test_org.py` / `test_web_auth.py` / `test_web_actions.py` / `test_notify.py` / `test_compare.py` / `test_stats.py` / `test_report_export.py` / `test_template_diff.py` | action 对账、基线回归、P4 隔离、P5 扫码登录与导出、P6 通知去重与监控、B1 横向对比、B2 个人统计、B3 报表导出、B4 模板 Diff/字段字典 |
 | `.env.example` | 环境变量模板（**真实 `.env` 不入库**） |
 
 ---
@@ -159,11 +161,12 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | `/auth/web/refresh` | POST | Bearer `aud=web` | — | `{"ok":true,"data":{"token","expiresIn"}}` |
 | `/api` | POST | `Authorization: Bearer <JWT>` | `{"action":"...", ...payload}` | `{"ok":true,"data":...}` 或 `{"ok":false,"message":"..."}` |
 | `/api/export/entries` | POST | Bearer（小程序或 Web） | `{"teamId","startDate","endDate","templateId?"}` | xlsx 二进制流（`Content-Disposition: attachment`） |
+| `/api/export/report` | POST | Bearer（小程序或 Web） | `{"type":"team/personal/ranking/compare", ...}` | xlsx 二进制流；类型与参数见 §4.5 报表导出 |
 | `/health` | GET | 无 | — | `{"ok":true,"service":"jinribao","version":"2.0.0"}` |
 
 **错误语义**：`401` = 登录过期（前端 `http.js` / `web/src/api/client.ts` 清 token 并回登录态）；业务错误用 HTTP 200 + `ok:false` + `message`；Web 令牌调用非白名单 action 返回「Web 端无权调用该操作」；服务异常用 HTTP 500 + 通用文案，不回传堆栈。
 
-### 4.2 52 个业务 action
+### 4.2 58 个业务 action
 
 action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所属模块、Web 端是否可用、是否写操作与用途摘要；`HANDLERS`、`WEB_ACTIONS`、`MINI_ONLY_ACTIONS` 均由元数据派生，导入时校验两向一一对应（已注册未声明、已声明未实现都会启动即报错）。下表与元数据表必须同步。
 
@@ -188,6 +191,8 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | 模板 | `deleteTemplateRow` | `store.deleteTemplateRow(id)` | 删除草稿 | 管理员 |
 | 模板 | `nextVersion` | `store.nextVersion(teamId, templateId)` | 取下一版本号 | 管理员 |
 | 模板 | `publishTemplate` | `store.publishTemplate(id)` | 发布：团队行加锁 + 冲突时顺延版本号 + 归档旧版 + 冻结快照 + 写审计；保留草稿设定的 `effective_from` | 管理员 |
+| 模板 | `diffTemplateVersions` | `callApi('diffTemplateVersions', {baseId, targetId})` | 同一模板两版本 Diff：字段新增/删除/修改（类型、必填、单位、统计口径、选项、校验等）+ 元信息；Web 模板中心抽屉 | 管理员 |
+| 模板 | `getTemplateFieldDictionary` | `callApi('getTemplateFieldDictionary', {teamId})` | 跨模板字段字典：使用模板/版本数，类型/名称/单位/统计口径/分析分类冲突提示；Web 模板中心抽屉 | 管理员 |
 | 录入 | `getMyEntry` | `store.getMyEntry(teamId, date)` | 指定日期录入（含补录） | 本人 |
 | 录入 | `saveEntry` | `store.saveEntry(payload)` | 幂等 upsert（唯一键见 §6）；`entry_date` 服务端校验 31 天补录窗口 | 成员 |
 | 录入 | `listMyEntries` | `store.listMyEntries(teamId, limit)` | 我的历史录入 | 本人 |
@@ -199,12 +204,16 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | 任务 | `closeReportTask` | `store.closeReportTask(id)` | 关闭任务（幂等） | 管理员 |
 | 分析 | `listAnalysisMetrics` | `store.listAnalysisMetrics(teamId)` | 指标注册表（6 个）| 管理员 |
 | 分析 | `listAnalysisRules` | `store.listAnalysisRules(teamId)` | 规则定义（3 条，含阈值）| 管理员 |
-| 分析 | `runAnalysis` | `store.runAnalysis({teamId, from, to})` | 幂等执行：指标 + 规则 + 报告落库 | 管理员 |
-| 分析 | `retryAnalysisTask` | `store.retryAnalysisTask(id)` | 失败/中断任务原任务重试，不产生新报告 | 管理员 |
+| 分析 | `runAnalysis` | `store.runAnalysis({teamId, from, to})` | 幂等执行：指标 + 规则 + 报告落库（小程序 / Web 均可） | 管理员 |
+| 分析 | `retryAnalysisTask` | `store.retryAnalysisTask(id)` | 失败/中断任务原任务重试，不产生新报告（小程序 / Web 均可） | 管理员 |
 | 分析 | `listAnalysisTasks` | `store.listAnalysisTasks(teamId, limit)` | 分析任务列表 | 管理员 |
 | 分析 | `getAnalysisTask` | `store.getAnalysisTask(id)` | 任务 + 结果 + 发现明细 | 管理员 |
 | 分析 | `listAnalysisFindings` | `store.listAnalysisFindings(taskId)` | 指定任务的规则发现 | 管理员 |
 | 分析 | `getAnalysisOverview` | `store.getAnalysisOverview(teamId)` | 最近结果 + 任务 + 注册表（分析页首屏）| 管理员 |
+| 对比 | `runAnalysisCompare` | `store.runAnalysisCompare({workspaceId, from, to, departmentId?, teamIds?})` | 多团队横向对比：逐团队复用 `engine.run`，按范围/周期/规则版本幂等（Web 分析页） | 空间管理员 / 部门负责人 |
+| 对比 | `getAnalysisCompare` | `store.getAnalysisCompare(id)` | 对比详情与逐团队指标快照 | 空间管理员 / 部门负责人 |
+| 对比 | `listAnalysisComparisons` | `store.listAnalysisComparisons(workspaceId, limit?)` | 对比记录列表；部门负责人只看本部门子树 | 空间管理员 / 部门负责人 |
+| 统计 | `getMyStats` | `store.getMyStats(teamId, from, to)` | 本人应提交/已提交天数、提交率、逾期、补录、连续天数与数值字段日趋势（小程序统计页） | 成员 / 本人 |
 | 审计 | `log` | `store.logAction(teamId, action, ...)` | 上报审计，失败不阻断主流程 | 成员 |
 | 空间 | `listMyWorkspaces` | `store.listMyWorkspaces()` | 我的空间 + 各自可见团队 | 登录 |
 | 空间 | `switchWorkspace` | `store.switchWorkspace({teamId?, workspaceId?})` | 切换上下文：返回 workspace/Role/team/member/teams/departments | 登录 |
@@ -219,9 +228,9 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | Web | `getWorkspaceOverview` | `callApi('getWorkspaceOverview', {workspaceId})` | 工作台汇总：今日应提交/已提交/提交率、未提交、活跃任务、7 天趋势、近 7 天异常 | 团队 owner/manager 或空间 owner/admin |
 | Web | `listAuditLogs` | `callApi('listAuditLogs', {...})` | 审计分页；`workspace_id` 强制过滤，`LIMIT/OFFSET` 参数化 | 团队 owner/manager 或空间 owner/admin |
 | 通知 | `getSubscribeTemplates` | `store.getSubscribeTemplates()` | 返回服务端已配置的模板 ID，小程序订阅授权唯一来源 | 登录 |
-| 通知 | `getNotificationSettings` | `store.getNotificationSettings(teamId?)` | 本人在当前空间的四类订阅开关与模板配置状态 | 登录 / 本人 |
+| 通知 | `getNotificationSettings` | `store.getNotificationSettings(teamId?)` | 本人在当前空间的四类订阅开关与模板配置状态（通知设置页） | 登录 / 本人 |
 | 通知 | `saveNotificationSettings` | `store.saveNotificationSettings(teamId, settings)` | 记录小程序授权结果；服务端只写本人，不接收客户端 user_id | 登录 / 本人 |
-| 通知 | `listNotificationLogs` | `callApi('listNotificationLogs', {...})` | 通知投递分页（sent/skipped/failed 与原因） | 空间 owner/admin |
+| 通知 | `listNotificationLogs` | `callApi('listNotificationLogs', {...})` | 通知投递分页（sent/skipped/failed 与原因，Web 通知记录页） | 空间 owner/admin |
 | 监控 | `getRuntimeMonitor` | `callApi('getRuntimeMonitor', {workspaceId, windowDays})` | 近 N 天分析成功率/平均耗时、通知汇总、调度器状态 | 空间 owner/admin |
 
 > **纯前端判定**（不产生独立网络请求，不在 `HANDLERS` 注册表中）：
@@ -232,6 +241,30 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 > 已删除的 `listEntriesByUser` 前端零调用，后端亦未迁移；新增 action 必须前后端成对注册并更新 `tests/test_contract.py` 的期望集合。
 > **有效角色优先级**（`services/org.py` 单点实现）：团队 owner/manager > 空间 owner/admin > 部门负责人（按 `manager` 计）> 团队/空间 member/viewer。`require_writer` 拒绝 viewer；空间管理员即使不是团队成员也可读写其空间内团队，但**不能修改/移除团队 owner**。
 > **跨空间隔离**：请求携带的 `teamId` 必须属于当前用户可访问的空间；列表查询在 `team_id` 外追加 `workspace_id`，写入的 `workspace_id` 由服务端按团队反查。
+
+### 4.5 报表导出（B3）
+
+`POST /api/export/report`，请求体 `type` 决定报表，均返回 xlsx 二进制流；不新增 action/表，权限与口径复用现有服务：
+
+| type | 参数 | 内容 | 权限 |
+|---|---|---|---|
+| `team` | `teamId`、`startDate`、`endDate` | 6 个 Sheet：汇总、每日、成员统计、字段（求和/均值）、数据质量、异常发现（最近一次成功分析） | `require_manager(teamId)` |
+| `personal` | `teamId`、`startDate`、`endDate` | 成员统计：应提交/已提交天数、提交率、逾期、补录、当前/最长连续 | `require_manager(teamId)` |
+| `ranking` | `workspaceId`、`startDate`、`endDate`、`departmentId?` | 汇总 + 团队排行（按提交率降序，null 置底） | `compare.resolve_ranking_scope`（空间管理员/部门负责人） |
+| `compare` | `comparisonId` | 已生成对比记录的汇总与逐团队快照，不触发新分析 | `compare.get_view` |
+
+口径约束：`team` 复用 `dataset.load_dataset` + `metrics.compute` + `personal.compute_members_stats`；`ranking` 复用 `dataset/metrics`；`compare` 直接读取 B1 快照。空分母保持 null 并显示「数据不足」，Excel 中不补零。Web 入口为「报表中心」`/reports`，通过 `ExportButton` 的 `endpoint="/api/export/report"` 调用。
+
+### 4.6 模板版本 Diff 与字段字典（B4）
+
+两个只读 action，均要求团队管理员，Web 令牌可用：
+
+| action | 参数 | 返回 | 说明 |
+|---|---|---|---|
+| `diffTemplateVersions` | `baseId`、`targetId` | `{base,target,meta,added,removed,modified,unchangedCount,summary}` | 校验同团队 + 同 `template_id`；字段属性覆盖名称、类型、必填、单位、统计口径、选项、分析分类、提示文案、所属分组、校验范围；元信息覆盖名称、录入模式、生效日期、状态、适用范围 |
+| `getTemplateFieldDictionary` | `teamId` | `{teamId,templateCount,fieldCount,conflictFieldCount,conflictCount,fields}` | 按 `fieldKey` 聚合全部版本；`versions` 记录模板/版本/状态；冲突检测类型、名称、单位、统计口径、分析分类 |
+
+实现分层：`services/template_diff.py` 为纯函数（无 DB/权限），`handlers/templates.py` 负责加载行与 `require_manager`。Web 模板中心顶部「版本对比」「字段字典」抽屉；不新增表、不改模板写入流程。
 
 ---
 
@@ -256,9 +289,11 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 3. 服务端校验空间 owner/admin 或团队 owner/manager 权限，把 ticket 置为 `confirmed` 并记录可管理的空间快照。
 4. Web 每 1.5 秒轮询 `/auth/web/ticket/status`；看到 `confirmed` 时在同一事务内把 ticket 置为 `consumed` 并签发 `aud=web` 令牌（默认 12 小时）。
 5. 之后每个 `/api` 请求仍按数据库实时校验团队 owner/manager 或空间 owner/admin，**不信任令牌内嵌的空间列表**。
+6. 登录后可完成：工作台、组织（空间/部门/团队/团队成员）、模板（字段设计器/JSON 源码）、任务、数据导出、报表中心、分析执行/重试/横向对比、通知记录、审计。
 
 - 小程序令牌 `aud=mini`（30 天）与 Web 令牌 `aud=web`（12 小时）互不通用；P5 之前签发、没有 `aud` 的旧令牌按 `mini` 处理。
 - Web 令牌只能调用 `server/app/handlers/__init__.py` 的 `WEB_ACTIONS` 白名单；`saveEntry` / `getMyEntry` / `listMyEntries` / `log` / `confirmWebLogin` 一律拒绝。
+- Web 白名单包含团队成员管理（`listMembers` / `updateMember` / `removeMember`）、分析执行与重试（`runAnalysis` / `retryAnalysisTask`）与通知记录（`listNotificationLogs`），权限仍由服务端 `require_manager` / `require_workspace_role` 实时校验。
 - CORS 只放行 `WEB_ORIGIN`（默认 `https://api.modouyu.top`）与本地 `5173`，不使用 `*`。
 
 ### 消息通知与调度（P6）
@@ -293,6 +328,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | `analysis_tasks` | `team_id`、`workspace_id`（服务端写入，P8）、`analysis_type`、`period_start`/`period_end`、`scope` JSON、`status`(running/success/failed)、`metric_version`、`rule_version`、`retry_count` | `uk_analysis_idem(team_id,analysis_type,period_start,period_end,rule_version)` 唯一（**幂等键**）；`idx_analysis_ws_time(workspace_id,created_at)` |
 | `analysis_results` | `task_id`、`data_snapshot_time`、`metric_version`、`rule_version`、`execution_id`、`summary` JSON、`data_quality` JSON、`report_text` | `uk_result_task(task_id)` 唯一 |
 | `analysis_findings` | `task_id`、`result_id`、`rule_code`、`level`、`finding_code`、`detail` JSON、`data_refs` JSON | `uk_finding_task_code(task_id,finding_code)` 唯一 |
+| `analysis_comparisons` | `workspace_id`、`department_id`、`scope_hash`、`team_ids` JSON、`period_start`/`period_end`、`metric_version`、`rule_version`、`status`(running/success/partial/failed)、`summary` JSON、`data_snapshot_time`、`execution_id`、`request_by`、`error_message` | `uk_compare_idem(workspace_id,scope_hash,period_start,period_end,rule_version)` 唯一（**对比幂等键**）；`idx_compare_ws_time` |
 | `audit_logs` | `workspace_id`、`team_id`(可空)、`actor`、`action`、`target_type`、`target_id`、`detail` JSON | `idx_audit_workspace_time` |
 | `web_login_tickets` | `ticket`(32 位 hex)、`user_id`、`status`(pending/confirmed/consumed/expired)、`workspace_ids` JSON、`client_ip`、`created_at`/`expires_at`/`confirmed_at`/`consumed_at` | `uk_web_ticket(ticket)` 唯一；`idx_web_ticket_status(status,expires_at)` |
 | `notification_settings` | `workspace_id`、`user_id`、`notify_type`、`enabled`、`updated_at` | `uk_notification_setting(workspace_id,user_id,notify_type)` 唯一 |
@@ -474,8 +510,8 @@ npm run build               # 类型检查 + 产物 web/dist/
 ## 11. 上线清单
 
 - [ ] `server/.env` 配齐 DB / `WX_APPID` / `WX_SECRET` / `JWT_SECRET` / `WEB_ORIGIN`，`.env` 不入库
-- [ ] `python -m app.init_db` 成功，18 张表与唯一索引齐全（全新安装）
-- [ ] 存量环境按顺序执行 `server/sql/migrate_p2_report_tasks.sql` → `migrate_p3_analysis.sql` → `migrate_p4_workspaces.sql` → `migrate_p5_web_tickets.sql` → `migrate_p6_notifications.sql` → `migrate_p6_heartbeat.sql` → `migrate_p7_notify_scope.sql` → `migrate_p8_analysis_workspace.sql`（均幂等，脚本末尾自检数字需符合 README 说明）
+- [ ] `python -m app.init_db` 成功，19 张表与唯一索引齐全（全新安装）
+- [ ] 存量环境按顺序执行 `server/sql/migrate_p2_report_tasks.sql` → `migrate_p3_analysis.sql` → `migrate_p4_workspaces.sql` → `migrate_p5_web_tickets.sql` → `migrate_p6_notifications.sql` → `migrate_p6_heartbeat.sql` → `migrate_p7_notify_scope.sql` → `migrate_p8_analysis_workspace.sql` → `migrate_p9_analysis_comparisons.sql`（均幂等，脚本末尾自检数字需符合 README 说明）
 - [ ] P4 迁移后核对：`teams_without_workspace=0`、四张子表 `*_null_workspace=0`、`workspace_count=team_count`、`departments_depth_over_3=0`
 - [ ] P5 迁移后核对 `web_login_tickets_exists=1`
 - [ ] P6 迁移后核对 `notification_tables_exists=2`、`uk_notify_dedupe_exists=3`、`uk_notification_setting_exists=3`
@@ -496,22 +532,24 @@ npm run build               # 类型检查 + 产物 web/dist/
 
 | 检查项 | 方法 | 期望 |
 |---|---|---|
-| action 对账 | `cd server && python -m pytest -q tests/test_contract.py`（即 finish.sh 验证 3 的单测） | 52 个，名称严格一一对应 |
+| action 对账 | `cd server && python -m pytest -q tests/test_contract.py`（即 finish.sh 验证 3 的单测） | 58 个，名称严格一一对应 |
 | 云开发残留 | 检索 `wx.cloud` / `cloud-config` / `cloudbaserc` | 活跃 JS 中 0 命中 |
 | 名称一致性 | 检索历史项目名字面（模式见 `server/finish.sh` 验证 5） | 活跃代码中 0 命中 |
 | Python 语法 | `python -m compileall -q server/app server/tests` | 全通过 |
 | Python 静态检查 | `cd server && python -m ruff check app tests && python3 -m mypy app`（即 finish.sh 验证 7） | 0 error；未安装 dev 依赖时该步跳过 |
-| 前端/小程序语法 | `find app.js utils pages components -name '*.js' -exec node --check {} \;`（即 finish.sh 验证 4） | 24 个文件全通过 |
-| Web 单元测试 | `cd web && npm test`（即 finish.sh 验证 8） | 3 个文件 22 项通过：`client` 请求/401/导出、`date` 本地日期与跨月跨年、`auth` 登录态 |
+| 前端/小程序语法 | `find app.js utils pages components -name '*.js' -exec node --check {} \;`（即 finish.sh 验证 4） | 27 个文件全通过 |
+| Web 单元测试 | `cd web && npm test`（即 finish.sh 验证 8） | 4 个文件 29 项通过：`client` 请求/401/导出端点、`date` 本地日期与跨月跨年、`auth` 登录态、`templateFields` 字段校验与历史字段兼容 |
 | 安全响应头与限制 | `curl -sI .../health`；连续 21 次 `/auth/login`；发送 >1MB 定长或 chunked 请求体 | 响应含 `nosniff` / `DENY` / `no-store`（HTTPS 含 HSTS）；第 21 次返回 429 且带 CORS 头；超限返回 413 |
 | 单测 | `cd server && python -m pytest -q` | 全通过 |
-| DB 集成测试（可选） | 起一次性 MySQL 后 `TEST_MYSQL_URL=mysql://root:test@127.0.0.1:3308/jinribao_it python -m pytest -q tests/test_db_integration.py`（命令见 `server/README.md`） | 7 项通过：schema 18 表、p2–p8 迁移各跑两次仍成功、关键唯一索引列顺序、通知去重按团队隔离、订阅设置只留一行、分析任务空间列与索引；未设置变量时自动跳过 |
+| DB 集成测试（可选） | 起一次性 MySQL 后 `TEST_MYSQL_URL=mysql://root:test@127.0.0.1:3308/jinribao_it python -m pytest -q tests/test_db_integration.py`（命令见 `server/README.md`） | 8 项通过：schema 19 表、p2–p9 迁移各跑两次仍成功、关键唯一索引列顺序、通知去重按团队隔离、订阅设置只留一行、分析任务空间列与索引、对比幂等键；未设置变量时自动跳过 |
 | 小程序语法 | 关键 JS 逐文件 `node --check` | 全通过 |
 | 字段/时间/幂等 | 见 §6 | 格式不变、唯一索引存在 |
 | 业务单测 | `cd server && python -m pytest -q` | 含发布生效日、多空间、停用成员与空间 owner 保护、提交字段复核、补录窗口、分页 SQL、预览权限、版本号并发等流程用例 |
 | 组织隔离 | `cd server && python -m pytest -q tests/test_org.py` | 跨空间读写拒绝、空间管理员非团队成员、owner 保护、viewer 读写、一人两空间、部门 ≤3 级/环路、left_at 重加入 |
 | Web 扫码登录 | `cd server && python -m pytest -q tests/test_web_auth.py` | ticket 一次性/过期、web-mini 令牌互斥、白名单、refresh、微信错误不外泄 |
 | Web 业务动作与导出 | `cd server && python -m pytest -q tests/test_web_actions.py` | 工作台复用 metrics、审计强制 workspace 过滤、导出列头/权限/5 万行上限 |
+| B3 报表导出 | `cd server && python -m pytest -q tests/test_report_export.py` | 团队周期 6 个 Sheet、个人统计空分母「数据不足」、排行 null 置底、对比快照、权限与非法类型 |
+| B4 模板 Diff/字典 | `cd server && python -m pytest -q tests/test_template_diff.py` | 字段新增/删除/修改、元信息变更、同模板校验、权限、字段字典冲突与使用计数 |
 | Web 构建 | `cd web && npm run build` | 类型检查与构建通过 |
 | 跳转方式 | 检索 `navigateTo.*pages/index/index` | 0 命中（index 是 tabBar 页，必须用 `switchTab`） |
 | 占位域名 | 检索 `example.com` 在 `utils/config.js` | 上线前已替换；未替换时前端会明确报错 |
@@ -520,8 +558,8 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 死字段 | 检索 `hasTeam` / `myTeams` / `ignoreScope` | 仅历史注释可命中，代码 0 命中 |
 
 > `server/finish.sh` 为**纯验证脚本**：一次跑完 8 项验证（依赖预检 / compileall / pytest / `node --check` / 残留与名称一致性 / 首次启动配置自检 / `ruff` + `mypy` / Web `vitest`），任一失败项汇总为 `FAIL=1` 退出码；只验证，不修改或删除任何文件，`--verify-only` 为兼容旧用法的等价参数。`ruff`/`mypy` 或 `web/node_modules` 缺失时对应项提示跳过，不判失败。
-> 最近一次验证（`bash server/finish.sh`）：8/8 通过；服务端 `203 passed, 7 skipped`，Web `vitest` `22 passed`，`ruff` + `mypy` 全通过。
-> 契约对账口径：前端 52 个 action ↔ 后端 52 个 `HANDLERS`；云开发引用、旧名称与死字段在活跃代码中均为 0 命中。
+> 最近一次验证（`bash server/finish.sh`）：8/8 通过；服务端 `238 passed, 8 skipped`，Web `vitest` `29 passed`，`ruff` + `mypy` 全通过。
+> 契约对账口径：前端 58 个 action ↔ 后端 58 个 `HANDLERS`；云开发引用、旧名称与死字段在活跃代码中均为 0 命中。
 
 ---
 
@@ -583,12 +621,19 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 2026-11-18 | 调度启动竞态（G2）：MySQL 初始化期的临时实例只监听 socket，`mysqladmin ping -h localhost` 会误判健康，导致调度器首个心跳撞 `Connection refused`。compose 健康检查改为走 TCP 且执行真实 `SELECT 1`（含 30s `start_period`）；`scheduler_worker` 启动前调用 `wait_for_db()`（30s 内每 2s 重试，超时退出交由重启策略），新增 2 项单测 |
 | 2026-11-27 | 首页改为功能介绍页，新增 `pages/auth`（微信登录 + 创建/加入团队注册）与 `pages/report`（承接原首页填报逻辑）；records 补录改走 URL 日期参数，各页跳转同步指向填报页；真机联调清单标记已执行 |
 | 2026-11-27 | 全量代码清理：统一玻璃拟态风格与展示首页、全功能登录门禁、清理死代码、Web 存储键集中、服务端日期/成员态修复、配置与文档同步；高风险项补齐空间 owner 停用保护与 chunked 请求体上限；静态验证全通过，真机回归待执行 |
+| 2026-12-01 | 真机调试：使用微信开发者工具真机调试，按 §16 清单 T0–T20 完成 UI 改版、权限调整与死代码清理后的回归，全部通过 |
+| 2026-12-01 | 批次 A：小程序新增通知设置页并接入 `getNotificationSettings`，订阅授权抽到 `utils/subscribe.js` 共用；Web 新增通知记录页；Web 放开团队成员管理（`listMembers`）与分析执行/重试（`runAnalysis`/`retryAnalysisTask`）白名单；模板中心新增结构化字段设计器并保留 JSON 源码；补服务端与前端单测 |
+| 2026-12-01 | 批次 B：B1 横向对比新增 `analysis_comparisons` 表 + P9 迁移与回滚、`services/compare.py`（空间管理员全空间/部门负责人部门子树、逐团队复用 `engine.run`、空分母 null、确定性排序与幂等复用）与 3 个 Web action，分析页增加「横向对比」标签；B2 个人统计新增 `services/personal.py` 与 `getMyStats`，小程序新增 `pages/stats`（近 7 天/近 30 天/本月、连续天数、逾期补录、数值日趋势），`profile` 增加入口；action 52→56 |
+| 2026-12-01 | 批次 B3：新增 `/api/export/report` 与 `services/report_export.py`，支持团队周期报表（汇总/每日/成员/字段/数据质量/异常发现）、个人统计明细、空间/部门排行、横向对比快照四类 Excel；报表中心新增 Web `/reports` 页；`personal.compute_members_stats` 批量口径复用；无新增表与 action |
+| 2026-12-01 | 批次 B4：新增 `services/template_diff.py` 与 `diffTemplateVersions` / `getTemplateFieldDictionary` 两个只读 action（Web 模板中心「版本对比」「字段字典」抽屉）；支持字段新增/删除/修改、模板元信息差异、跨模板字段冲突检测；action 56→58，无新增表 |
 
 ---
 
 ## 16. 真机联调清单（已执行）
 
-> 2026-11-27：当时已按下列场景完成真机联调。页面路由调整为「首页功能介绍 → 登录 / 注册页 → 填报页」，原首页填报逻辑整体迁移到 `pages/report/report`，其余页面通过跳转进入填报页。该记录针对当时版本；后续 UI / 权限 / 死代码清理改动尚未重新真机验证，需按本清单回归。
+> 2026-11-27：当时已按下列场景完成真机联调。页面路由调整为「首页功能介绍 → 登录 / 注册页 → 填报页」，原首页填报逻辑整体迁移到 `pages/report/report`，其余页面通过跳转进入填报页。
+> 2026-12-01：UI 改版、权限调整与死代码清理后，已使用微信开发者工具真机调试按本清单 T0–T20 重新回归，全部通过。
+> T21 为批次 A（通知设置与记录）新增，待下一次真机回归。
 
 | # | 场景 | 操作步骤 | 预期结果 | 关联修复 |
 |---|---|---|---|---|
@@ -612,7 +657,8 @@ npm run build               # 类型检查 + 产物 web/dist/
 | T17 | 通知骨架 | 不配 `WX_TMPL_*` 提交一条日报 → 查看 `notification_logs` | 记录 `status=skipped`、原因为「未配置订阅消息模板」，填报本身成功不受影响 | P6 通知 |
 | T18 | 通知去重 | 两个 gunicorn worker 同时触发同一周期提醒 | 同一 `(user_id, notify_type, period_key)` 只有一条记录，微信只收到一次 | P6 调度 |
 | T19 | Web 扫码登录 | 打开 `https://api.modouyu.top/` → 微信扫码 → 小程序内点「确认登录」 | 空间 owner/admin 或团队 owner/manager 自动进入工作台；普通 member/viewer 提示「仅团队创建人及以上权限人员可登录管理后台」；同一二维码重复轮询只发一次令牌；5 分钟后过期自动换码 | P5 登录 |
-| T20 | Web 白名单与导出 | Web 登录后切换空间/团队，浏览组织/模板/任务/数据/分析/审计；在数据中心导出 Excel | 数据与小程序一致；导出列头/权限与列表一致；用 Web 令牌直接调 `saveEntry` 返回「Web 端无权调用该操作」 | P5 白名单 / 导出 |
+| T20 | Web 白名单与导出 | Web 登录后切换空间/团队，浏览组织/模板/任务/数据/报表中心/分析/通知记录/审计；在数据中心导出明细，在报表中心导出四类报表 | 数据与小程序一致；导出列头/权限与列表一致；空分母显示「数据不足」；用 Web 令牌直接调 `saveEntry` 返回「Web 端无权调用该操作」 | P5 白名单 / 导出 / B3 |
+| T21 | 通知设置与记录 | 小程序「我的 → 通知设置」查看四类开关与模板状态，关闭一类后触发提醒；Web「通知记录」按类型/状态筛选 | 设置落库并影响发送；未配置模板显示未配置；Web 可看到 sent/skipped/failed 与原因 | 批次 A 通知闭环 |
 
 > T13 的输出建议整段贴回对话，便于按具体报错逐条收尾。
 

@@ -35,6 +35,7 @@ JSON_COLUMNS: Dict[str, List[str]] = {
     "analysis_tasks": ["scope"],
     "analysis_results": ["summary", "data_quality"],
     "analysis_findings": ["detail", "data_refs"],
+    "analysis_comparisons": ["team_ids", "summary"],
     "web_login_tickets": ["workspace_ids"],
     "notification_settings": [],
     "notification_logs": ["payload"],

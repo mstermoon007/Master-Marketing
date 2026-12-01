@@ -107,8 +107,11 @@ export async function refreshToken(): Promise<{ token: string; expiresIn: number
 /**
  * 导出 Excel：成功返回二进制流，失败时解析后端 message。
  */
-export async function downloadExport(payload: Record<string, unknown>): Promise<Blob> {
-  const resp = await fetch(BASE + '/api/export/entries', {
+export async function downloadExport(
+  payload: Record<string, unknown>,
+  endpoint = '/api/export/entries',
+): Promise<Blob> {
+  const resp = await fetch(BASE + endpoint, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...authHeaders() },
     body: JSON.stringify(payload),

@@ -1,0 +1,96 @@
+<view class="page">
+  <view wx:if="{{authState === 'checking'}}" class="empty">加载中…</view>
+
+  <block wx:elif="{{authState === 'signed-out'}}">
+    <view class="card">
+      <view class="card-title">登录后查看统计</view>
+      <view class="sub">统计与本人账号绑定，请先完成微信登录。</view>
+      <button class="btn-primary auth-btn" bindtap="goAuth">去登录</button>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view wx:if="{{errorText}}" class="card">
+      <view class="sub">{{errorText}}</view>
+      <button wx:if="{{!teamId}}" class="btn-ghost auth-btn" bindtap="goTeam">创建 / 加入团队</button>
+    </view>
+
+    <block wx:if="{{teamId}}">
+      <view class="card">
+        <view class="stats-head">
+          <view>
+            <view class="card-title">我的提交率</view>
+            <view class="weak">{{teamName}} · {{rangeText}}</view>
+          </view>
+          <view class="rate-big">{{stats ? stats.submitRateText : '—'}}</view>
+        </view>
+        <view class="range-row">
+          <view
+            wx:for="{{ranges}}"
+            wx:key="key"
+            class="range-chip {{rangeKey === item.key ? 'active' : ''}}"
+            data-key="{{item.key}}"
+            bindtap="switchRange"
+          >{{item.label}}</view>
+        </view>
+      </view>
+
+      <view class="card" wx:if="{{stats}}">
+        <view class="metric-grid">
+          <view class="metric">
+            <view class="metric-value">{{stats.expectedDays}}</view>
+            <view class="weak">应提交天数</view>
+          </view>
+          <view class="metric">
+            <view class="metric-value">{{stats.submittedDays}}</view>
+            <view class="weak">已提交天数</view>
+          </view>
+          <view class="metric">
+            <view class="metric-value">{{stats.overdueDays}}</view>
+            <view class="weak">逾期未交</view>
+          </view>
+          <view class="metric">
+            <view class="metric-value">{{stats.backfillCount}}</view>
+            <view class="weak">补录提交</view>
+          </view>
+          <view class="metric">
+            <view class="metric-value">{{stats.currentStreak}}</view>
+            <view class="weak">当前连续</view>
+          </view>
+          <view class="metric">
+            <view class="metric-value">{{stats.longestStreak}}</view>
+            <view class="weak">最长连续</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="card" wx:if="{{daily.length}}">
+        <view class="card-title">每日提交</view>
+        <view class="day-row" wx:for="{{daily}}" wx:key="date">
+          <view class="day-label">
+            <view>{{item.dayText}}</view>
+            <view class="weak">{{item.weekName}}</view>
+          </view>
+          <view class="day-bar">
+            <view class="day-fill {{item.tone}}" style="width: {{item.percent}}%"></view>
+          </view>
+          <view class="day-status {{item.tone}}">{{item.rateText}}</view>
+        </view>
+      </view>
+
+      <view class="card" wx:if="{{numericFields.length}}">
+        <view class="card-title">数值趋势</view>
+        <view class="field-block" wx:for="{{numericFields}}" wx:for-item="field" wx:key="fieldKey">
+          <view class="field-title">
+            {{field.label}}<text class="weak" wx:if="{{field.unit}}">（{{field.unit}}）</text>
+          </view>
+          <view class="field-day" wx:for="{{field.days}}" wx:for-item="point" wx:key="date">
+            <text class="weak">{{point.date}}</text>
+            <text>{{point.value === null ? '—' : point.value}}</text>
+          </view>
+          <view class="weak" wx:if="{{!field.days.length}}">暂无数据</view>
+        </view>
+      </view>
+    </block>
+  </block>
+</view>

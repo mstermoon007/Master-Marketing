@@ -247,6 +247,30 @@ CREATE TABLE IF NOT EXISTS `analysis_findings` (
   KEY `idx_finding_task` (`task_id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
+-- 横向对比（B1）：一次多团队对比的范围与结果快照，幂等键见 uk_compare_idem
+CREATE TABLE IF NOT EXISTS `analysis_comparisons` (
+  `id`                 CHAR(24)     NOT NULL,
+  `workspace_id`       CHAR(24)     NOT NULL,
+  `department_id`      CHAR(24)     NULL COMMENT '按部门筛选时的部门 id',
+  `scope_hash`         VARCHAR(64)  NOT NULL COMMENT 'sha256(workspace|department|排序后的 team_ids)',
+  `team_ids`           JSON         NULL COMMENT '本次实际对比的团队 id（排序后）',
+  `period_start`       VARCHAR(10)  NOT NULL COMMENT 'YYYY-MM-DD',
+  `period_end`         VARCHAR(10)  NOT NULL COMMENT 'YYYY-MM-DD',
+  `metric_version`     INT          NOT NULL DEFAULT 1,
+  `rule_version`       INT          NOT NULL DEFAULT 1,
+  `status`             VARCHAR(16)  NOT NULL DEFAULT 'running' COMMENT 'running|success|partial|failed',
+  `summary`            JSON         NULL COMMENT '汇总与逐团队指标快照',
+  `data_snapshot_time` VARCHAR(32)  NULL,
+  `execution_id`       VARCHAR(64)  NULL,
+  `request_by`         VARCHAR(128) NULL,
+  `error_message`      VARCHAR(512) NULL,
+  `created_at`         VARCHAR(32)  NOT NULL,
+  `finished_at`        VARCHAR(32)  NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_compare_idem` (`workspace_id`, `scope_hash`, `period_start`, `period_end`, `rule_version`),
+  KEY `idx_compare_ws_time` (`workspace_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 -- 审计日志（P4：空间级审计无 team_id）
 CREATE TABLE IF NOT EXISTS `audit_logs` (
   `id`           CHAR(24)     NOT NULL,

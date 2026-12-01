@@ -1,0 +1,123 @@
+.auth-btn {
+  margin-top: 24rpx;
+}
+
+.stats-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20rpx;
+}
+
+.rate-big {
+  font-size: 44rpx;
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.range-row {
+  display: flex;
+  gap: 16rpx;
+  margin-top: 24rpx;
+}
+
+.range-chip {
+  padding: 10rpx 24rpx;
+  border-radius: 999rpx;
+  background: var(--line);
+  color: var(--text-weak);
+  font-size: 26rpx;
+}
+
+.range-chip.active {
+  background: var(--brand);
+  color: #ffffff;
+}
+
+.metric-grid {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+.metric {
+  width: 33.33%;
+  padding: 16rpx 0;
+  text-align: center;
+}
+
+.metric-value {
+  font-size: 36rpx;
+  font-weight: 600;
+  margin-bottom: 6rpx;
+}
+
+.day-row {
+  display: flex;
+  align-items: center;
+  gap: 16rpx;
+  padding: 12rpx 0;
+}
+
+.day-label {
+  width: 100rpx;
+  font-size: 24rpx;
+}
+
+.day-bar {
+  flex: 1;
+  height: 18rpx;
+  border-radius: 999rpx;
+  background: var(--line);
+  overflow: hidden;
+}
+
+.day-fill {
+  height: 100%;
+  border-radius: 999rpx;
+  background: var(--brand);
+}
+
+.day-fill.bad {
+  background: #e6a23c;
+}
+
+.day-fill.idle {
+  background: transparent;
+}
+
+.day-status {
+  width: 120rpx;
+  text-align: right;
+  font-size: 24rpx;
+  color: var(--text-weak);
+}
+
+.day-status.ok {
+  color: var(--brand);
+}
+
+.day-status.bad {
+  color: #e6a23c;
+}
+
+.field-block {
+  padding: 16rpx 0;
+  border-bottom: 2rpx solid var(--line);
+}
+
+.field-block:last-child {
+  border-bottom: none;
+}
+
+.field-title {
+  font-size: 28rpx;
+  font-weight: 600;
+  margin-bottom: 8rpx;
+}
+
+.field-day {
+  display: flex;
+  justify-content: space-between;
+  padding: 6rpx 0;
+  font-size: 26rpx;
+}

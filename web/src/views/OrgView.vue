@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { callApi } from '../api/client'
 import PageHeader from '../components/PageHeader.vue'
 import { useWorkspaceStore } from '../stores/workspace'
-import type { DepartmentNode, WorkspaceMember } from '../api/types'
+import type { DepartmentNode, TeamMemberRow, WorkspaceMember } from '../api/types'
 
 const ws = useWorkspaceStore()
 const activeTab = ref('teams')
@@ -21,6 +21,11 @@ const deptDialog = reactive({
 const teamDialog = reactive({ visible: false, name: '', departmentId: '' })
 const deptMoveDialog = reactive({ visible: false, teamId: '', departmentId: '' })
 const memberDialog = reactive({ visible: false, id: '', name: '', role: 'member', status: 'active' })
+
+const teamMembers = ref<TeamMemberRow[]>([])
+const memberTeamId = ref('')
+const teamMemberLoading = ref(false)
+const teamMemberDialog = reactive({ visible: false, id: '', name: '', role: 'member', status: 'active' })
 
 async function reload() {
   if (!ws.currentWorkspaceId) return
@@ -43,9 +48,15 @@ onMounted(async () => {
     }
   }
   await reload()
+  memberTeamId.value = ws.currentTeamId
+  await loadTeamMembers(memberTeamId.value)
 })
 
-watch(() => ws.currentWorkspaceId, reload)
+watch(() => ws.currentWorkspaceId, async () => {
+  await reload()
+  memberTeamId.value = ws.currentTeamId
+  await loadTeamMembers(memberTeamId.value)
+})
 
 function openDept(parentId: string | null) {
   deptDialog.id = ''
@@ -176,6 +187,72 @@ async function saveMember() {
     saving.value = false
   }
 }
+
+async function loadTeamMembers(teamId: string) {
+  if (!teamId) {
+    teamMembers.value = []
+    return
+  }
+  teamMemberLoading.value = true
+  try {
+    teamMembers.value = await callApi<TeamMemberRow[]>('listMembers', { teamId })
+  } catch (e: any) {
+    ElMessage.error(e?.message || '团队成员加载失败')
+  } finally {
+    teamMemberLoading.value = false
+  }
+}
+
+function onMemberTeamChange(teamId: string) {
+  memberTeamId.value = teamId
+  loadTeamMembers(teamId)
+}
+
+function editTeamMember(row: TeamMemberRow) {
+  teamMemberDialog.id = row.id
+  teamMemberDialog.name = row.name
+  teamMemberDialog.role = row.role
+  teamMemberDialog.status = row.status
+  teamMemberDialog.visible = true
+}
+
+async function saveTeamMember() {
+  saving.value = true
+  try {
+    await callApi('updateMember', {
+      id: teamMemberDialog.id,
+      patch: {
+        name: teamMemberDialog.name.trim(),
+        role: teamMemberDialog.role,
+        status: teamMemberDialog.status,
+      },
+    })
+    teamMemberDialog.visible = false
+    ElMessage.success('团队成员已更新')
+    await loadTeamMembers(memberTeamId.value)
+  } catch (e: any) {
+    ElMessage.error(e?.message || '更新失败')
+  } finally {
+    saving.value = false
+  }
+}
+
+async function removeTeamMember(row: TeamMemberRow) {
+  try {
+    await ElMessageBox.confirm(`移除成员「${row.name}」？移除后该成员将无法继续填报。`, '移除成员', {
+      type: 'warning',
+    })
+  } catch {
+    return
+  }
+  try {
+    await callApi('removeMember', { id: row.id })
+    ElMessage.success('成员已移除')
+    await loadTeamMembers(memberTeamId.value)
+  } catch (e: any) {
+    ElMessage.error(e?.message || '移除失败')
+  }
+}
 </script>
 
 <template>
@@ -236,7 +313,7 @@ async function saveMember() {
               </el-table>
             </el-tab-pane>
 
-            <el-tab-pane label="成员" name="members">
+            <el-tab-pane label="空间成员" name="members">
               <el-table :data="ws.members" size="small" empty-text="暂无成员">
                 <el-table-column prop="name" label="姓名" min-width="110" />
                 <el-table-column prop="user_id" label="用户 ID" min-width="180" show-overflow-tooltip />
@@ -246,6 +323,42 @@ async function saveMember() {
                 <el-table-column label="操作" width="90">
                   <template #default="{ row }">
                     <el-button link type="primary" @click="editMember(row)">编辑</el-button>
+                  </template>
+                </el-table-column>
+              </el-table>
+            </el-tab-pane>
+
+            <el-tab-pane label="团队成员" name="team-members">
+              <div class="toolbar">
+                <el-select
+                  :model-value="memberTeamId"
+                  placeholder="选择团队"
+                  style="width: 220px"
+                  @change="onMemberTeamChange"
+                >
+                  <el-option
+                    v-for="team in ws.teams"
+                    :key="team.team_id"
+                    :label="team.name"
+                    :value="team.team_id"
+                  />
+                </el-select>
+              </div>
+              <el-table
+                :data="teamMembers"
+                v-loading="teamMemberLoading"
+                size="small"
+                empty-text="暂无团队成员"
+              >
+                <el-table-column prop="name" label="姓名" min-width="110" />
+                <el-table-column prop="user_id" label="用户 ID" min-width="180" show-overflow-tooltip />
+                <el-table-column prop="role" label="角色" width="100" />
+                <el-table-column prop="status" label="状态" width="90" />
+                <el-table-column prop="joined_at" label="加入时间" min-width="150" />
+                <el-table-column label="操作" width="140">
+                  <template #default="{ row }">
+                    <el-button link type="primary" @click="editTeamMember(row)">编辑</el-button>
+                    <el-button link type="danger" @click="removeTeamMember(row)">移除</el-button>
                   </template>
                 </el-table-column>
               </el-table>
@@ -344,6 +457,32 @@ async function saveMember() {
       <template #footer>
         <el-button @click="memberDialog.visible = false">取消</el-button>
         <el-button type="primary" :loading="saving" @click="saveMember">保存</el-button>
+      </template>
+    </el-dialog>
+
+    <el-dialog v-model="teamMemberDialog.visible" title="编辑团队成员" width="420px">
+      <el-form label-width="90px">
+        <el-form-item label="姓名">
+          <el-input v-model="teamMemberDialog.name" maxlength="64" />
+        </el-form-item>
+        <el-form-item label="角色">
+          <el-select v-model="teamMemberDialog.role">
+            <el-option label="负责人" value="owner" />
+            <el-option label="管理员" value="manager" />
+            <el-option label="成员" value="member" />
+            <el-option label="只读" value="viewer" />
+          </el-select>
+        </el-form-item>
+        <el-form-item label="状态">
+          <el-select v-model="teamMemberDialog.status">
+            <el-option label="启用" value="active" />
+            <el-option label="停用" value="disabled" />
+          </el-select>
+        </el-form-item>
+      </el-form>
+      <template #footer>
+        <el-button @click="teamMemberDialog.visible = false">取消</el-button>
+        <el-button type="primary" :loading="saving" @click="saveTeamMember">保存</el-button>
       </template>
     </el-dialog>
   </div>

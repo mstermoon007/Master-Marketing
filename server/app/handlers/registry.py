@@ -14,7 +14,20 @@
 from dataclasses import dataclass
 from typing import Callable
 
-from . import analysis, audit, entries, members, notify, tasks, teams, templates, web, workspaces
+from . import (
+    analysis,
+    audit,
+    compare,
+    entries,
+    members,
+    notify,
+    stats,
+    tasks,
+    teams,
+    templates,
+    web,
+    workspaces,
+)
 from .common import BusinessError
 
 _MODULES = {
@@ -25,6 +38,8 @@ _MODULES = {
     "audit": audit,
     "tasks": tasks,
     "analysis": analysis,
+    "compare": compare,
+    "stats": stats,
     "workspaces": workspaces,
     "web": web,
     "notify": notify,
@@ -52,7 +67,7 @@ _ROWS = (
     ("updateTeamConfig", "teams", True, True, "修改团队名称与配置"),
     # ---- 成员 ----
     ("getMyMember", "members", False, False, "读取本人成员信息"),
-    ("listMembers", "members", False, False, "读取成员列表"),
+    ("listMembers", "members", True, False, "读取成员列表"),
     ("removeMember", "members", True, True, "移除团队成员"),
     ("updateMember", "members", True, True, "修改成员角色"),
     # ---- 模板 ----
@@ -64,6 +79,8 @@ _ROWS = (
     ("deleteTemplateRow", "templates", True, True, "删除草稿行"),
     ("nextVersion", "templates", True, True, "基于现有模板生成新版本"),
     ("publishTemplate", "templates", True, True, "发布模板版本"),
+    ("diffTemplateVersions", "templates", True, False, "对比同一模板两个版本的字段与元信息差异"),
+    ("getTemplateFieldDictionary", "templates", True, False, "汇总团队模板字段字典与冲突"),
     # ---- 填报 ----
     ("getMyEntry", "entries", False, False, "读取本人某日填报"),
     ("saveEntry", "entries", False, True, "保存草稿或提交填报"),
@@ -78,14 +95,20 @@ _ROWS = (
     ("getReportTask", "tasks", True, False, "读取任务详情"),
     ("getReportTaskStatus", "tasks", True, False, "读取任务完成状态"),
     # ---- 分析 ----
-    ("runAnalysis", "analysis", False, True, "执行确定性分析"),
-    ("retryAnalysisTask", "analysis", False, True, "重试失败的分析任务"),
+    ("runAnalysis", "analysis", True, True, "执行确定性分析"),
+    ("retryAnalysisTask", "analysis", True, True, "重试失败的分析任务"),
     ("listAnalysisTasks", "analysis", True, False, "读取分析任务列表"),
     ("getAnalysisTask", "analysis", True, False, "读取分析任务详情"),
     ("listAnalysisFindings", "analysis", True, False, "读取异常发现"),
     ("listAnalysisMetrics", "analysis", False, False, "读取指标明细"),
     ("listAnalysisRules", "analysis", False, False, "读取异常规则"),
     ("getAnalysisOverview", "analysis", True, False, "读取分析总览"),
+    # ---- 横向对比（B1）----
+    ("runAnalysisCompare", "compare", True, True, "执行多团队横向对比"),
+    ("getAnalysisCompare", "compare", True, False, "读取横向对比详情"),
+    ("listAnalysisComparisons", "compare", True, False, "读取横向对比列表"),
+    # ---- 个人统计（B2）----
+    ("getMyStats", "stats", False, False, "读取本人填报统计"),
     # ---- 工作空间与部门 ----
     ("listMyWorkspaces", "workspaces", True, False, "读取我的工作空间"),
     ("switchWorkspace", "workspaces", True, True, "切换当前工作空间"),

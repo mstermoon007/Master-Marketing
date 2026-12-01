@@ -39,6 +39,18 @@ export interface WorkspaceMember {
   joined_at: string
 }
 
+export interface TeamMemberRow {
+  id: string
+  team_id: string
+  user_id: string
+  name: string
+  role: string
+  status: string
+  department_id?: string | null
+  joined_at: string
+  left_at?: string | null
+}
+
 export interface FieldDef {
   fieldKey: string
   label?: string
@@ -46,6 +58,11 @@ export interface FieldDef {
   unit?: string
   required?: boolean
   options?: string[]
+  statType?: string
+  analysisCategory?: string
+  placeholderText?: string
+  parentKey?: string
+  validation?: { min?: number; max?: number }
 }
 
 export interface TemplateRow {
@@ -62,6 +79,113 @@ export interface TemplateRow {
   effective_from?: string
   created_at?: string
   published_at?: string
+}
+
+export interface TemplateVersionBrief {
+  id: string
+  templateId: string
+  version: number
+  name: string
+  status: string
+  statusText: string
+  effectiveFrom: string
+  entryMode: string
+  fieldCount: number
+}
+
+export interface TemplateMetaChange {
+  property: string
+  label: string
+  base: unknown
+  target: unknown
+  baseText: string
+  targetText: string
+  changed: boolean
+}
+
+export interface TemplateFieldChange {
+  property: string
+  label: string
+  base: unknown
+  target: unknown
+  baseText: string
+  targetText: string
+}
+
+export interface TemplateFieldBrief {
+  fieldKey: string
+  label: string
+  type: string
+  typeText: string
+  required: boolean
+  unit: string
+  statType: string
+  statTypeText: string
+}
+
+export interface TemplateModifiedField {
+  fieldKey: string
+  label: string
+  changes: TemplateFieldChange[]
+}
+
+export interface TemplateVersionDiff {
+  teamId: string
+  templateId: string
+  base: TemplateVersionBrief
+  target: TemplateVersionBrief
+  meta: TemplateMetaChange[]
+  added: TemplateFieldBrief[]
+  removed: TemplateFieldBrief[]
+  modified: TemplateModifiedField[]
+  unchangedCount: number
+  summary: {
+    added: number
+    removed: number
+    modified: number
+    unchanged: number
+  }
+}
+
+export interface FieldDictionaryConflict {
+  property: string
+  label: string
+  values: string[]
+  message: string
+}
+
+export interface FieldDictionaryVersion {
+  templateId: string
+  version: number
+  status: string
+  name: string
+  label: string
+  type: string
+  unit: string
+  statType: string
+  required: boolean
+}
+
+export interface FieldDictionaryEntry {
+  fieldKey: string
+  labels: string[]
+  types: string[]
+  units: string[]
+  statTypes: string[]
+  analysisCategories: string[]
+  usageCount: number
+  templateCount: number
+  conflicts: FieldDictionaryConflict[]
+  versions: FieldDictionaryVersion[]
+}
+
+export interface TemplateFieldDictionary {
+  teamId: string
+  templateCount: number
+  fieldCount: number
+  conflictFieldCount: number
+  conflictCount: number
+  fields: FieldDictionaryEntry[]
 }
 
 export interface ReportTaskRow {
@@ -185,6 +309,30 @@ export interface AuditPage {
   pageSize: number
 }
 
+export interface NotificationLogRow {
+  id: string
+  workspace_id: string
+  team_id: string | null
+  user_id: string
+  notify_type: string
+  typeText: string
+  status: string
+  statusText: string
+  period_key: string
+  template_id?: string | null
+  error_message?: string | null
+  payload?: unknown
+  created_at: string
+  sent_at?: string | null
+}
+
+export interface NotificationLogPage {
+  items: NotificationLogRow[]
+  total: number
+  page: number
+  pageSize: number
+}
+
 export interface AnalysisTaskRow {
   id: string
   teamId: string
@@ -235,4 +383,54 @@ export interface AnalysisOverview {
   findingCount: number
   metrics: Array<Record<string, unknown>>
   rules: Array<Record<string, unknown>>
+}
+
+export interface ComparisonTeam {
+  teamId: string
+  teamName: string
+  departmentId: string | null
+  taskId?: string | null
+  status: string
+  expectedCount: number | null
+  submittedCount: number | null
+  submitRate: number | null
+  submitRateText: string
+  findings: { critical: number; warning: number; info: number }
+  errorMessage?: string
+}
+
+export interface ComparisonSummary {
+  period: { from: string; to: string }
+  totals: {
+    teamCount: number
+    succeededCount: number
+    failedCount: number
+    expectedCount: number
+    submittedCount: number
+    submitRate: number | null
+    submitRateText: string
+  }
+  teams: ComparisonTeam[]
+  metricVersion: number
+  ruleVersion: number
+}
+
+export interface AnalysisComparison {
+  id: string
+  workspaceId: string
+  departmentId: string | null
+  teamIds: string[]
+  from: string
+  to: string
+  metricVersion: number
+  ruleVersion: number
+  status: string
+  statusText: string
+  summary: ComparisonSummary | null
+  dataSnapshotTime: string | null
+  executionId: string | null
+  errorMessage: string
+  createdAt: string
+  finishedAt: string | null
+  reused: boolean
 }
