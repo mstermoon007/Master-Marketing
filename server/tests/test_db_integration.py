@@ -9,13 +9,14 @@
 本地起库示例见 `server/README.md`「真实 MySQL 集成测试」。
 
 覆盖范围：
-1. schema.sql 能在真实 MySQL 8 上完整建表（19 张）；
-2. p2–p9 全部迁移脚本可重复执行且最终结构正确；
+1. schema.sql 能在真实 MySQL 8 上完整建表（21 张，含 P10 归档表）；
+2. p2–p10 全部迁移脚本可重复执行且最终结构正确；
 3. 通知去重在真实唯一键下按团队隔离、同团队仍去重；
 4. 订阅设置 upsert 只保留一行；
 5. 关键唯一索引的列顺序与契约一致；
 6. analysis_tasks 的 workspace_id 列与索引存在；
-7. analysis_comparisons 的幂等键列顺序与契约一致。
+7. analysis_comparisons 的幂等键列顺序与契约一致；
+8. P10 日志归档表主键与时间索引存在，可重复执行迁移。
 """
 import os
 from pathlib import Path
@@ -40,6 +41,7 @@ MIGRATIONS = (
     SQL_DIR / "migrate_p7_notify_scope.sql",
     SQL_DIR / "migrate_p8_analysis_workspace.sql",
     SQL_DIR / "migrate_p9_analysis_comparisons.sql",
+    SQL_DIR / "migrate_p10_log_archive.sql",
 )
 
 EXPECTED_TABLES = {
@@ -48,7 +50,7 @@ EXPECTED_TABLES = {
     "analysis_metrics", "analysis_rules", "analysis_tasks",
     "analysis_results", "analysis_findings", "analysis_comparisons", "audit_logs",
     "web_login_tickets", "notification_settings", "notification_logs",
-    "scheduler_heartbeats",
+    "scheduler_heartbeats", "audit_logs_archive", "notification_logs_archive",
 }
 
 TEST_URL = os.environ.get("TEST_MYSQL_URL", "").strip()
@@ -146,6 +148,12 @@ def test_migrations_are_idempotent(conn):
 
     assert _index_columns(conn, "notification_logs", "uk_notify_dedupe") == [
         "user_id", "notify_type", "scope_key", "period_key",
+    ]
+    assert _index_columns(conn, "audit_logs_archive", "idx_audit_archive_time") == [
+        "created_at",
+    ]
+    assert _index_columns(conn, "notification_logs_archive", "idx_notify_archive_time") == [
+        "created_at",
     ]
 
 

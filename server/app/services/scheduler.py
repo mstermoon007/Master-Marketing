@@ -1,4 +1,4 @@
-"""应用内定时调度（P6）：填报提醒 / 截止提醒 / 未提交提醒。
+"""应用内定时调度（P6）：填报提醒 / 截止提醒 / 未提交提醒 / 日志归档清理。
 
 设计（UPGRADE_PLAN §3.4）：
 - 生产由独立 `scheduler` 容器运行 `app/scheduler_worker.py`，Web 进程
@@ -20,12 +20,12 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from .. import config, db
-from . import notify
+from . import notify, retention
 
 logger = logging.getLogger("jinribao.scheduler")
 
 __all__ = ["parse_hm", "wait_for_db", "with_conn", "add_heartbeat_job",
-           "start", "shutdown", "status"]
+           "add_retention_job", "start", "shutdown", "status"]
 
 HEARTBEAT_JOB_ID = "p6_heartbeat"
 HEARTBEAT_JOB_NAME = "调度心跳"
@@ -161,6 +161,17 @@ def add_heartbeat_job(scheduler) -> None:
     )
 
 
+def add_retention_job(scheduler) -> None:
+    """注册日志归档清理：每日 `RETENTION_RUN_TIME` 执行（默认 03:30）。"""
+    hour, minute = parse_hm(config.RETENTION_RUN_TIME, "03:30")
+    scheduler.add_job(
+        with_conn(retention.run_retention, job_id="p10_retention"), "cron",
+        hour=hour, minute=minute, id="p10_retention",
+        name="日志归档清理", replace_existing=True, coalesce=True,
+        max_instances=1, misfire_grace_time=3600,
+    )
+
+
 def with_conn(func, job_id=None):
     """定时作业统一获取连接；异常在这里吞掉并记录，避免作业被 APScheduler 摘除。
 
@@ -217,6 +228,7 @@ def start() -> bool:
         minutes=5, id="p6_due_remind", name="截止前提醒",
         replace_existing=True, coalesce=True, max_instances=1,
     )
+    add_retention_job(_scheduler)
     add_heartbeat_job(_scheduler)
     _scheduler.start()
     logger.info("scheduler started: daily=%02d:%02d missing=%02d:%02d tz=%s",

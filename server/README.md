@@ -1,4 +1,4 @@
-# 报数机器人AI · 服务端部署说明
+# MDY报数 · 服务端部署说明
 
 自有服务端（Python 3 + FastAPI + MySQL 8），替代原微信云开发云函数。
 对外保持同一套 `action + payload` 契约，小程序端 17 个页面共用同一套 action。
@@ -19,7 +19,7 @@
 | `app/init_db.py` | 幂等建表入口 |
 | `pyproject.toml` | ruff / mypy 配置（静态检查规则基线） |
 | `requirements-dev.txt` | 开发与 CI 依赖：`ruff`、`mypy`（生产镜像不安装） |
-| `sql/schema.sql` | 19 张表全量 DDL + 唯一索引（全新安装用） |
+| `sql/schema.sql` | 21 张表全量 DDL + 唯一索引（全新安装用） |
 | `sql/migrate_p2_report_tasks.sql` | P2 增量迁移：填报任务表（存量库用，幂等） |
 | `sql/migrate_p3_analysis.sql` | P3 增量迁移：分析引擎 5 张表（存量库用，幂等，依赖 P2） |
 | `sql/migrate_p4_workspaces.sql` | P4 增量迁移：工作空间/部门/空间成员 + 冗余 `workspace_id`（幂等，依赖 P3） |
@@ -36,6 +36,8 @@
 | `sql/migrate_p8_analysis_workspace_rollback.sql` | P8 回滚：删除列与索引（丢失历史空间归属快照） |
 | `sql/migrate_p9_analysis_comparisons.sql` | P9 增量迁移：横向对比表（幂等，依赖 P3/P4） |
 | `sql/migrate_p9_analysis_comparisons_rollback.sql` | P9 回滚：仅删除 `analysis_comparisons`，不影响基础分析数据 |
+| `sql/migrate_p10_log_archive.sql` | P10 增量迁移：审计/通知日志归档表，配合每日保留清理（幂等） |
+| `sql/migrate_p10_log_archive_rollback.sql` | P10 回滚：仅删除两张归档表，主表数据不受影响 |
 | `tests/` | 契约、鉴权与业务流程单元测试（不依赖真实 MySQL）；`test_db_integration.py` 为可选真实 MySQL 集成测试 |
 | `finish.sh` | 8 项验证（项目根执行）；只验证，不修改或删除任何文件 |
 
@@ -46,7 +48,7 @@ cd server
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env      # 填入 DB / WX_APPID / WX_SECRET / JWT_SECRET
-python -m app.init_db     # 建库建表（全新安装：19 张表，幂等）
+python -m app.init_db     # 建库建表（全新安装：21 张表，幂等）
 python -m pytest -q       # 部署前回归
 python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
 ```
@@ -110,6 +112,10 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
 # P9：横向对比结果表（依赖 P3/P4）
 docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
   < sql/migrate_p9_analysis_comparisons.sql
+
+# P10：审计 / 通知日志归档表（依赖 P6/P7，保留策略由 .env 控制）
+docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
+  < sql/migrate_p10_log_archive.sql
 ```
 
 - 上述增量脚本均幂等：重复执行不报错、不丢数据，可在部署流水线里反复跑。
@@ -122,12 +128,14 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
   - P6 的 `notification_tables_exists` 应为 `2`，`uk_notify_dedupe_exists` / `uk_notification_setting_exists` 均应为 `3`（唯一键列数）；心跳迁移的 `scheduler_heartbeat_table_exists` / `uk_scheduler_job_exists` 均应为 `1`；P7 的 `scope_key_column_exists` / `uk_notify_dedupe_has_scope` 均应为 `1`，`backfill_pending_rows` 应为 `0`。
   - P8 的 `analysis_workspace_column_exists` / `idx_analysis_ws_time_exists` 均应为 `1`，`backfill_pending_rows` 应为 `0`。
   - P9 的 `analysis_comparisons_exists` / `uk_compare_idem_exists` 均应为 `1`。
+  - P10 的 `log_archive_tables_exist` 应为 `2`。
 - P4 回滚（`migrate_p4_rollback.sql`）**有损**：删除三张组织表与全部 P4 新增列，执行前必须全库备份并先把应用回退到 P3。
 - P5 回滚（`migrate_p5_rollback.sql`）只删除 `web_login_tickets`，业务数据不受影响；建议先下线 Web 静态站点。
 - P6 回滚（`migrate_p6_rollback.sql`）只删除 `notification_settings` / `notification_logs`；心跳回滚（`migrate_p6_heartbeat_rollback.sql`）只删除 `scheduler_heartbeats`。两者执行前都先停调度容器（`docker compose stop scheduler`），避免调度器写已删除表。
 - P7 回滚（`migrate_p7_notify_scope_rollback.sql`）**有损**：旧唯一键比新键严格，若同一用户同一周期已在多个团队各发过通知，重建旧键会冲突；执行前先跑脚本头部注释里的重复检查 SQL。
 - P8 回滚（`migrate_p8_analysis_workspace_rollback.sql`）只删列与索引，但会丢失任务创建时的空间归属快照；回滚前先把应用退到 P7 版本并备份 `analysis_tasks`。
 - P9 回滚（`migrate_p9_analysis_comparisons_rollback.sql`）只删除横向对比表，基础分析任务/结果不受影响。
+- P10 回滚（`migrate_p10_log_archive_rollback.sql`）只删除两张归档表，主表审计/通知日志不受影响；执行前先停调度容器，避免清理作业写入已删除表。
 - 自检数字不符即视为迁移未生效，先排查再启动服务。
 - 非 Docker 部署把 `docker compose exec -T mysql mysql ...` 换成 `mysql -h <host> -u <user> -p <db>` 即可，脚本内含 `SET NAMES utf8mb4;`。
 
@@ -152,7 +160,7 @@ docker stop jinribao_it_mysql
 
 - 未设置 `TEST_MYSQL_URL` 时整份文件自动跳过，`python -m pytest -q` 行为不变；`finish.sh` 也只在设置了该变量时才执行它。
 - **`TEST_MYSQL_URL` 必须指向一次性库**：测试开头执行 `DROP DATABASE`。脚本会拒绝 `jinribao` / `mysql` / `sys` / `information_schema` / `performance_schema`。
-- 覆盖范围：schema 建出 19 张表；p2–p9 迁移各执行两次仍成功且结构正确；关键唯一索引列顺序；通知去重按团队隔离、同团队幂等；订阅设置 upsert 只留一行；`analysis_tasks.workspace_id` 列与索引；`analysis_comparisons` 幂等键与索引。
+- 覆盖范围：schema 建出 21 张表；p2–p10 迁移各执行两次仍成功且结构正确；关键唯一索引列顺序；通知去重按团队隔离、同团队幂等；订阅设置 upsert 只留一行；`analysis_tasks.workspace_id` 列与索引；`analysis_comparisons` 幂等键与索引；P10 归档表时间索引。
 - 首次拉取镜像需联网；CI 里可用 `services: mysql:8` 提供同样的库，并注入 `TEST_MYSQL_URL`。
 
 ## Web 管理后台（P5）
@@ -163,7 +171,7 @@ docker stop jinribao_it_mysql
 cd web
 cp .env.example .env.local      # 生产：VITE_API_BASE=https://api.modouyu.top
 npm ci
-npm test                        # vitest 单测（22 项）
+npm test                        # vitest 单测（29 项）
 npm run build                   # 产物在 web/dist/
 ```
 
@@ -264,5 +272,5 @@ POST /api/export/report   {"type": "team|personal|ranking|compare", ...}
 - `daily_entries` 唯一键 `(team_id, user_id, entry_date)` 保障 `saveEntry` 幂等；补录与当日提交共用该键。
 - 补录沿用当前生效模板，历史版本发布时已归档；`source` 以 `backfill` 标记，不影响统计口径。
 
-> 数据库名、logger、JWT issuer 仍使用内部标识 `jinribao`，与展示名称「报数机器人AI」无关，
+> 数据库名、logger、JWT issuer 仍使用内部标识 `jinribao`，与展示名称「MDY报数」无关，
 > 改动会牵动已配置的 `.env`，请勿随项目改名一并修改。

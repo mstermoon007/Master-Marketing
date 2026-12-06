@@ -1,0 +1,236 @@
+.df {
+  width: 100%;
+}
+
+.df-row {
+  margin-bottom: 8rpx;
+}
+
+.df-row-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 16rpx 0 8rpx;
+}
+
+.df-row-no {
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  color: var(--brand);
+  letter-spacing: 0.5rpx;
+}
+
+.df-row-del {
+  font-size: var(--font-size-caption);
+  color: var(--danger);
+  padding: 6rpx 18rpx;
+  background: var(--mm-danger-soft);
+  border-radius: 999rpx;
+  font-weight: 600;
+}
+
+.df-group {
+  margin: 16rpx 0 18rpx;
+  padding: 18rpx 20rpx;
+  background: var(--glass-bg);
+  backdrop-filter: blur(12rpx);
+  -webkit-backdrop-filter: blur(12rpx);
+  border: 1rpx solid var(--glass-border);
+  border-left: 6rpx solid var(--brand);
+  border-radius: var(--radius-md);
+  box-shadow: var(--mm-shadow-xs);
+}
+
+.df-group-title {
+  font-size: var(--font-size-body);
+  font-weight: 700;
+  color: var(--brand);
+}
+
+.df-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+
+.df-group-total {
+  font-size: var(--font-size-caption);
+  color: var(--text-sub);
+}
+
+.df-field {
+  margin-bottom: 20rpx;
+}
+
+.df-field:last-child {
+  margin-bottom: 0;
+}
+
+.df-field-row {
+  display: flex;
+  align-items: center;
+  gap: 12rpx;
+}
+
+.df-field-l2 {
+  margin-left: 24rpx;
+  padding-left: 18rpx;
+  border-left: 2rpx solid var(--line);
+}
+
+.df-label-line {
+  display: flex;
+  align-items: baseline;
+  flex: 0 0 auto;
+  max-width: 36%;
+  min-width: 0;
+}
+
+.df-control {
+  flex: 1;
+  min-width: 0;
+}
+
+.df-label {
+  font-size: var(--font-size-body);
+  color: var(--text-sub);
+  white-space: normal;
+  word-break: break-all;
+  line-height: var(--line-height-normal);
+}
+
+.df-required {
+  color: var(--danger);
+  margin-left: 6rpx;
+  font-size: var(--font-size-body);
+}
+
+.df-unit {
+  color: var(--text-weak);
+  font-size: var(--font-size-caption);
+  margin-left: 8rpx;
+  white-space: nowrap;
+}
+
+.df-desc {
+  display: block;
+  color: var(--text-weak);
+  font-size: var(--font-size-caption);
+  line-height: var(--line-height-relaxed);
+  margin-top: 8rpx;
+}
+
+.df-range {
+  display: block;
+  color: var(--text-weak);
+  font-size: var(--font-size-caption);
+  margin-top: 6rpx;
+}
+
+.df-input {
+  min-height: 72rpx;
+  background: var(--glass-bg);
+  backdrop-filter: blur(10rpx);
+  -webkit-backdrop-filter: blur(10rpx);
+  border: 1rpx solid var(--glass-border);
+  border-radius: var(--radius-md);
+  padding: 18rpx 16rpx;
+  font-size: var(--font-size-body);
+  color: var(--text);
+  width: 100%;
+  box-sizing: border-box;
+  box-shadow: var(--mm-shadow-xs);
+  transition: border-color var(--motion-standard) var(--ease-standard), box-shadow var(--motion-standard) var(--ease-standard);
+}
+
+.df-input:focus {
+  border-color: var(--mm-border-brand);
+  box-shadow: 0 0 0 4rpx var(--brand-weak);
+}
+
+.df-placeholder {
+  font-size: var(--font-size-body);
+  color: var(--text-weak);
+}
+
+.df-textarea-placeholder {
+  font-size: var(--font-size-base);
+  color: var(--text-weak);
+}
+
+.df-textarea {
+  background: var(--glass-bg);
+  backdrop-filter: blur(10rpx);
+  -webkit-backdrop-filter: blur(10rpx);
+  border: 1rpx solid var(--glass-border);
+  border-radius: var(--radius-md);
+  padding: 18rpx 22rpx;
+  font-size: var(--font-size-base);
+  color: var(--text);
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 120rpx;
+  box-shadow: var(--mm-shadow-xs);
+  transition: border-color var(--motion-standard) var(--ease-standard), box-shadow var(--motion-standard) var(--ease-standard);
+}
+
+.df-textarea:focus {
+  border-color: var(--mm-border-brand);
+  box-shadow: 0 0 0 4rpx var(--brand-weak);
+}
+
+.df-picker {
+  background: var(--glass-bg);
+  backdrop-filter: blur(10rpx);
+  -webkit-backdrop-filter: blur(10rpx);
+  border: 1rpx solid var(--glass-border);
+  border-radius: var(--radius-md);
+  padding: 18rpx 22rpx;
+  font-size: var(--font-size-base);
+  color: var(--text);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  min-height: 72rpx;
+  box-shadow: var(--mm-shadow-xs);
+  transition: border-color var(--motion-standard) var(--ease-standard), box-shadow var(--motion-standard) var(--ease-standard);
+}
+
+.df-picker-text {
+  min-width: 0;
+  white-space: normal;
+  word-break: break-all;
+}
+
+.df-picker-empty {
+  color: var(--text-weak);
+}
+
+.df-arrow {
+  color: var(--text-weak);
+  font-size: 32rpx;
+}
+
+.df-check {
+  display: inline-flex;
+  align-items: center;
+  margin: 8rpx 24rpx 8rpx 0;
+  font-size: var(--font-size-body);
+}
+
+.df-add {
+  margin-top: 8rpx;
+  text-align: center;
+  color: var(--brand);
+  background: var(--brand-weak);
+  border-radius: var(--radius-md);
+  padding: 20rpx;
+  font-size: var(--font-size-base);
+  font-weight: 600;
+  transition: transform var(--motion-fast) var(--ease-standard), background var(--motion-standard) var(--ease-standard);
+}
+
+.df-add:active {
+  transform: scale(0.98);
+  background: var(--cyan-white);
+}

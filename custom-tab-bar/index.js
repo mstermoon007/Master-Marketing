@@ -27,10 +27,6 @@ Component({
       this.setData({ list: list })
     },
 
-    show: function () {
-      this.refresh()
-    },
-
     switchTab: function (e) {
       const dataset = e.currentTarget.dataset
       if (dataset.index === this.data.selected) return

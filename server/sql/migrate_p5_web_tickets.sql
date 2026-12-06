@@ -1,4 +1,4 @@
--- 报数机器人AI · P5 迁移：Web 扫码登录票据
+-- MDY报数 · P5 迁移：Web 扫码登录票据
 --
 -- 目标：新增 `web_login_tickets`，支撑管理后台「小程序扫码 + 轮询」登录。
 -- 前置：已执行 migrate_p4_workspaces.sql。

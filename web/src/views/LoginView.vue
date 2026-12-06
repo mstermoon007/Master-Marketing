@@ -104,7 +104,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="login-page">
     <div class="card">
-      <div class="brand">报数机器人AI</div>
+      <div class="brand">MDY报数</div>
       <div class="subtitle">管理后台 · 微信扫码登录</div>
 
       <div class="qrcode-box">

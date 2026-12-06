@@ -20,7 +20,7 @@
   ],
   "lazyCodeLoading": "requiredComponents",
   "window": {
-    "navigationBarTitleText": "报数机器人AI",
+    "navigationBarTitleText": "MDY报数",
     "navigationBarBackgroundColor": "#ffffff",
     "navigationBarTextStyle": "black",
     "backgroundColor": "#eaf6f3",

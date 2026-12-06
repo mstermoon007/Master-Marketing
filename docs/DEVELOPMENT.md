@@ -1,4 +1,4 @@
-# 报数机器人AI · 开发文档
+# MDY报数 · 开发文档
 
 > 版本：2.1（自有服务器架构）｜更新日期：2026-11-18
 > 适用代码：小程序前端根目录 + `server/` 服务端工程。本文是唯一开发依据；`CODEBUDDY.md` 已改写为自有服务端开发约定（强制约束仍有效）；`rules/`、`codebuddy-plugin/` 为旧 CloudBase 脚手架残留，**已物理删除**（见 §14）。
@@ -35,6 +35,8 @@
 | P6 | 消息通知与调度 | 已交付 |
 | P7 | 通知去重按租户隔离 | 已交付 |
 | P8 | 分析任务空间归属 | 已交付 |
+| P9 | 分析横向对比 | 已交付 |
+| P10 | 审计 / 通知日志归档与留存清理 | 代码已完成，生产迁移与调度容器重建待确认 |
 | G0 | 去重隔离与订阅授权 | 已交付 |
 | G1 | 工程护栏（action 元数据 / 模板单一来源 / DB 集成 / 租户字段） | 已交付 |
 | G2 | 质量加固（静态检查 / 前端测试 / 安全 / 细节治理 / 启动竞态） | 已交付 |
@@ -59,13 +61,13 @@
 
 | 项 | 值 | 说明 |
 |---|---|---|
-| 项目名称 | **报数机器人AI** | 小程序标题、登录页、开发者工具配置、应用卡、文档、API title 全部统一 |
+| 项目名称 | **MDY报数** | 小程序标题、登录页、开发者工具配置、应用卡、文档、API title 全部统一 |
 | 小程序 AppID | `wx6359d33c631cec4d` | `project.config.json` |
 | 架构 | 微信小程序 + FastAPI + MySQL 8 | 自有服务器，无云函数 / 无云开发 |
 | 数据库名 | `jinribao` | 内部技术标识，沿用旧值以免牵动已配置的 `.env`；不对外展示 |
 | logger / JWT issuer | `jinribao` / `jinribao-selfhosted` | 同上，属内部标识 |
 
-**统一规则**：新增任何展示文案、标题、文档时一律使用「报数机器人AI」；内部标识（DB 名、logger、issuer、Storage key）保持稳定，不随展示名改动。
+**统一规则**：新增任何展示文案、标题、文档时一律使用「MDY报数」；内部标识（DB 名、logger、issuer、Storage key）保持稳定，不随展示名改动。
 
 ---
 
@@ -107,7 +109,8 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 
 | 路径 | 职责 | 改动约束 |
 |---|---|---|
-| `app.js` / `app.json` / `app.wxss` | 全局入口、页面注册、全局导航标题、主题变量 | 新增页面须注册 `app.json` |
+| `app.js` / `app.json` / `app.wxss` | 全局入口、页面注册、全局导航标题、主题变量入口 | 新增页面须注册 `app.json`；`app.wxss` 只负责导入样式模块 |
+| `styles/` | 视觉设计系统：`tokens.wxss` 主题变量、`global/` 基础样式、`components/` 共享组件样式 | 页面展示颜色、阴影、圆角优先落 token；禁止在 JS 保存展示颜色 |
 | `pages/` | 17 个页面：index（功能介绍）/ auth（登录注册）/ report（填报）/ records / profile / notification-settings（通知设置）/ stats（我的统计）/ team + login-confirm + admin 下 8 页（含 tasks） | 只做 UI 与交互 |
 | `components/dynamic-form/` | 动态表单组件（按模板 fields 渲染） | 字段契约见 §6 |
 | `utils/store.js` | 按需封装业务 action + `getActiveTemplate` / `getEffectiveTemplates` / `inScope` + `listTeamEntries` 自动翻页 | 服务端 58 个 action 签名冻结 |
@@ -138,12 +141,13 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | `app/services/wechat.py` | access_token 内存缓存 + 无限制小程序码（P5）+ 订阅消息发送（P6） |
 | `app/services/notify.py` | 四类通知、订阅设置、`INSERT IGNORE` 去重与投递状态（P6） |
 | `app/services/scheduler.py` | 调度作业定义与 `parse_hm` / `with_conn` 公共工具（P6）；应用内启动入口 |
-| `app/scheduler_worker.py` | 独立调度进程入口 `python -m app.scheduler_worker`，阻塞式调度 + 优雅停止（P6） |
+| `app/services/retention.py` | P10 审计/通知日志归档与留存清理：超期写入归档表后批量删除主表，幂等可重跑 |
+| `app/scheduler_worker.py` | 独立调度进程入口 `python -m app.scheduler_worker`，阻塞式调度 + 优雅停止（P6）；compose scheduler 容器独立运行 |
 | `app/services/export.py` | 团队日报 Excel 导出（openpyxl write_only，上限 5 万行） |
 | `app/services/report_export.py` | B3 报表导出：团队周期（汇总/每日/成员/字段/质量/异常）、个人统计、空间/部门排行、横向对比快照；口径复用 dataset/metrics/personal/compare |
 | `app/services/template_diff.py` | B4 模板版本 Diff 与字段字典（纯函数）：字段/元信息差异、跨模板冲突检测；权限与数据加载在 `handlers/templates.py` |
 | `app/init_db.py` | 按 `sql/schema.sql` 幂等建表 |
-| `sql/schema.sql` | 19 张表 DDL + 唯一索引；增量迁移见 `sql/migrate_p2_report_tasks.sql`、`migrate_p3_analysis.sql`、`migrate_p4_workspaces.sql`、`migrate_p5_web_tickets.sql`、`migrate_p6_notifications.sql`、`migrate_p6_heartbeat.sql`、`migrate_p7_notify_scope.sql`、`migrate_p8_analysis_workspace.sql`、`migrate_p9_analysis_comparisons.sql` |
+| `sql/schema.sql` | 21 张表 DDL + 唯一索引；增量迁移见 `sql/migrate_p2_report_tasks.sql`、`migrate_p3_analysis.sql`、`migrate_p4_workspaces.sql`、`migrate_p5_web_tickets.sql`、`migrate_p6_notifications.sql`、`migrate_p6_heartbeat.sql`、`migrate_p7_notify_scope.sql`、`migrate_p8_analysis_workspace.sql`、`migrate_p9_analysis_comparisons.sql`、`migrate_p10_log_archive.sql` |
 | `tests/test_contract.py` / `test_baseline.py` / `test_org.py` / `test_web_auth.py` / `test_web_actions.py` / `test_notify.py` / `test_compare.py` / `test_stats.py` / `test_report_export.py` / `test_template_diff.py` | action 对账、基线回归、P4 隔离、P5 扫码登录与导出、P6 通知去重与监控、B1 横向对比、B2 个人统计、B3 报表导出、B4 模板 Diff/字段字典 |
 | `.env.example` | 环境变量模板（**真实 `.env` 不入库**） |
 
@@ -253,7 +257,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | `ranking` | `workspaceId`、`startDate`、`endDate`、`departmentId?` | 汇总 + 团队排行（按提交率降序，null 置底） | `compare.resolve_ranking_scope`（空间管理员/部门负责人） |
 | `compare` | `comparisonId` | 已生成对比记录的汇总与逐团队快照，不触发新分析 | `compare.get_view` |
 
-口径约束：`team` 复用 `dataset.load_dataset` + `metrics.compute` + `personal.compute_members_stats`；`ranking` 复用 `dataset/metrics`；`compare` 直接读取 B1 快照。空分母保持 null 并显示「数据不足」，Excel 中不补零。Web 入口为「报表中心」`/reports`，通过 `ExportButton` 的 `endpoint="/api/export/report"` 调用。
+口径约束：`team` 复用 `dataset.load_dataset` + `metrics.compute` + `personal.compute_members_stats`；`ranking` 复用 `dataset/metrics`；`compare` 直接读取 B1 快照。空分母保持 null 并显示「数据不足」，Excel 中不补零。Web 入口为「报表中心」`/reports`，通过 `ExportButton` 的 `endpoint="/api/export/report"` 调用。日期范围口径：Web 数据中心日报明细默认最近 90 天（含今天），记录数与展开行数上限 5 万；团队周期报表、个人统计明细、空间/部门排行最多导出 180 天（含首尾），横向对比使用已生成对比记录的周期。
 
 ### 4.6 模板版本 Diff 与字段字典（B4）
 
@@ -302,7 +306,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 - **模板 ID 可配置**：`WX_TMPL_*` 环境变量为空时只写 `notification_logs`（`status=skipped`），不调用微信；配置后自动生效，无需改代码。
 - **订阅授权**：小程序在「提交」点击的同步链路里调用 `wx.requestSubscribeMessage`（异步请求之后再调用会被微信判定为非法触发），只对已配置模板的类型弹窗；微信单次最多 3 个模板，超过不做拆分会导致整次失败，因此按优先级分批、每次点击只弹一组并按团队轮换（`notify_batch_<teamId>` 记录游标），连续提交即可覆盖全部类型；拒绝、取消或低版本基础库均不阻断提交。授权结果写入 `notification_settings`。
 - **去重**：`notification_logs` 唯一键 `uk_notify_dedupe(user_id, notify_type, scope_key, period_key)`，`INSERT IGNORE` 抢键；`scope_key` 取团队 id（无团队时取空间 id），同一用户在不同团队各发各的，不会互相吞通知；手工重跑或迁移期双跑时同一用户同一团队同一周期仍只发送一次。
-- **调度**：由独立 `scheduler` 容器执行（`python -m app.scheduler_worker`，`SCHEDULER_ENABLED=1`），Web 进程固定 `SCHEDULER_ENABLED=0`，避免 gunicorn 多 worker 重复触发。每日提醒与未提交提醒用 cron，截止提醒每 5 分钟扫描（`due_time - REMIND_BEFORE_MINUTES` 至 `due_time` 之间）。启停：`docker compose up -d scheduler` / `docker compose stop scheduler`，日志 `docker compose logs -f scheduler`。
+- **调度**：由独立 `scheduler` 容器执行（`python -m app.scheduler_worker`，`SCHEDULER_ENABLED=1`），Web 进程固定 `SCHEDULER_ENABLED=0`，避免 gunicorn 多 worker 重复触发。每日提醒与未提交提醒用 cron，截止提醒每 5 分钟扫描（`due_time - REMIND_BEFORE_MINUTES` 至 `due_time` 之间）；P10 日志归档清理在 `RETENTION_RUN_TIME` 按 `AUDIT_LOG_RETENTION_DAYS` / `NOTIFICATION_LOG_RETENTION_DAYS` 执行，超期先写入归档表再删除主表，单批 `RETENTION_BATCH_SIZE` 行、中途失败可重跑。启停：`docker compose up -d scheduler` / `docker compose stop scheduler`，日志 `docker compose logs -f scheduler`。
 - **异常预警**：分析成功后扫描 findings，仅 warning/critical 触发，发给团队 owner/manager 与空间 owner/admin；通知失败只记日志，不影响分析结果。
 - **心跳**：调度进程每 60s 刷新 `scheduler_heartbeats`（每作业一行，含 `next_run_at` 与执行结果）；Web 端 `getRuntimeMonitor` 在进程内调度未启动时读该表，`updated_at` 超过 180s 未刷新即判定「心跳超时」。心跳表为空时显示「已关闭」。
 - **运行监控**：`getRuntimeMonitor` 统计近 N 天分析成功率/平均耗时、通知 sent/skipped/failed 与调度器下次执行时间，Web 工作台内嵌展示。
@@ -333,6 +337,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | `web_login_tickets` | `ticket`(32 位 hex)、`user_id`、`status`(pending/confirmed/consumed/expired)、`workspace_ids` JSON、`client_ip`、`created_at`/`expires_at`/`confirmed_at`/`consumed_at` | `uk_web_ticket(ticket)` 唯一；`idx_web_ticket_status(status,expires_at)` |
 | `notification_settings` | `workspace_id`、`user_id`、`notify_type`、`enabled`、`updated_at` | `uk_notification_setting(workspace_id,user_id,notify_type)` 唯一 |
 | `notification_logs` | `workspace_id`、`team_id`、`scope_key`（团队 id 优先，其次空间 id）、`user_id`、`notify_type`、`period_key`、`template_id`、`status`(pending/sent/skipped/failed)、`error_message`、`payload` JSON、`created_at`/`sent_at` | `uk_notify_dedupe(user_id,notify_type,scope_key,period_key)` 唯一；`idx_notify_ws_time(workspace_id,created_at)` |
+| `audit_logs_archive` / `notification_logs_archive` | 与源表同列 + `archived_at`（迁入时间） | 主键与源表一致（可重跑）；`idx_*_archive_time(created_at)`；由每日调度作业按保留期迁移 |
 | `scheduler_heartbeats` | `job_id`、`job_name`、`next_run_at`、`last_run_at`、`last_status`(ok/failed)、`last_error`、`updated_at` | `uk_scheduler_job(job_id)` 唯一；`idx_scheduler_updated(updated_at)`；`updated_at` 超过 180s 未刷新视为调度未运行 |
 
 **字段/时间契约（回归关键）**
@@ -480,6 +485,9 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | `SCHEDULER_TZ` | `Asia/Shanghai` | 调度时区 |
 | `DAILY_REMIND_TIME` / `MISSING_REMIND_TIME` | `09:00` / `20:00` | 每日填报 / 未提交提醒时间（HH:MM） |
 | `REMIND_BEFORE_MINUTES` | `30` | 截止提醒提前量（分钟） |
+| `AUDIT_LOG_RETENTION_DAYS` / `NOTIFICATION_LOG_RETENTION_DAYS` | `180` | 审计/通知日志保留天数，超期先归档再删除；`0` 关闭该表清理 |
+| `RETENTION_RUN_TIME` | `03:30` | 每日归档清理执行时间（HH:MM） |
+| `RETENTION_BATCH_SIZE` | `1000` | 归档清理单批行数（每批独立提交） |
 | `PORT` | `8000` | 服务端口 |
 
 ### 步骤
@@ -510,7 +518,7 @@ npm run build               # 类型检查 + 产物 web/dist/
 ## 11. 上线清单
 
 - [ ] `server/.env` 配齐 DB / `WX_APPID` / `WX_SECRET` / `JWT_SECRET` / `WEB_ORIGIN`，`.env` 不入库
-- [ ] `python -m app.init_db` 成功，19 张表与唯一索引齐全（全新安装）
+- [ ] `python -m app.init_db` 成功，21 张表与唯一索引齐全（全新安装）
 - [ ] 存量环境按顺序执行 `server/sql/migrate_p2_report_tasks.sql` → `migrate_p3_analysis.sql` → `migrate_p4_workspaces.sql` → `migrate_p5_web_tickets.sql` → `migrate_p6_notifications.sql` → `migrate_p6_heartbeat.sql` → `migrate_p7_notify_scope.sql` → `migrate_p8_analysis_workspace.sql` → `migrate_p9_analysis_comparisons.sql`（均幂等，脚本末尾自检数字需符合 README 说明）
 - [ ] P4 迁移后核对：`teams_without_workspace=0`、四张子表 `*_null_workspace=0`、`workspace_count=team_count`、`departments_depth_over_3=0`
 - [ ] P5 迁移后核对 `web_login_tickets_exists=1`
@@ -537,11 +545,13 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 名称一致性 | 检索历史项目名字面（模式见 `server/finish.sh` 验证 5） | 活跃代码中 0 命中 |
 | Python 语法 | `python -m compileall -q server/app server/tests` | 全通过 |
 | Python 静态检查 | `cd server && python -m ruff check app tests && python3 -m mypy app`（即 finish.sh 验证 7） | 0 error；未安装 dev 依赖时该步跳过 |
-| 前端/小程序语法 | `find app.js utils pages components -name '*.js' -exec node --check {} \;`（即 finish.sh 验证 4） | 27 个文件全通过 |
+| 前端/小程序语法 | `find app.js utils pages components -name '*.js' -exec node --check {} \;`（即 finish.sh 验证 4） | 29 个文件全通过 |
+| 小程序样式口径 | `node .github/scripts/check-mini-program-styles.js` | WXSS 导入闭环、token 定义/引用、颜色 fallback、JS 展示颜色、原生配置映射一致 |
+| Web 类型检查 | `cd web && npm run type-check` | `vue-tsc --noEmit` 0 error |
 | Web 单元测试 | `cd web && npm test`（即 finish.sh 验证 8） | 4 个文件 29 项通过：`client` 请求/401/导出端点、`date` 本地日期与跨月跨年、`auth` 登录态、`templateFields` 字段校验与历史字段兼容 |
 | 安全响应头与限制 | `curl -sI .../health`；连续 21 次 `/auth/login`；发送 >1MB 定长或 chunked 请求体 | 响应含 `nosniff` / `DENY` / `no-store`（HTTPS 含 HSTS）；第 21 次返回 429 且带 CORS 头；超限返回 413 |
 | 单测 | `cd server && python -m pytest -q` | 全通过 |
-| DB 集成测试（可选） | 起一次性 MySQL 后 `TEST_MYSQL_URL=mysql://root:test@127.0.0.1:3308/jinribao_it python -m pytest -q tests/test_db_integration.py`（命令见 `server/README.md`） | 8 项通过：schema 19 表、p2–p9 迁移各跑两次仍成功、关键唯一索引列顺序、通知去重按团队隔离、订阅设置只留一行、分析任务空间列与索引、对比幂等键；未设置变量时自动跳过 |
+| DB 集成测试（可选） | 起一次性 MySQL 后 `TEST_MYSQL_URL=mysql://root:test@127.0.0.1:3308/jinribao_it python -m pytest -q tests/test_db_integration.py`（命令见 `server/README.md`） | 9 项通过：schema 21 表、p2–p10 迁移各跑两次仍成功、关键唯一索引列顺序、通知去重按团队隔离、订阅设置只留一行、分析任务空间列与索引、对比幂等键、P10 归档表索引；未设置变量时自动跳过 |
 | 小程序语法 | 关键 JS 逐文件 `node --check` | 全通过 |
 | 字段/时间/幂等 | 见 §6 | 格式不变、唯一索引存在 |
 | 业务单测 | `cd server && python -m pytest -q` | 含发布生效日、多空间、停用成员与空间 owner 保护、提交字段复核、补录窗口、分页 SQL、预览权限、版本号并发等流程用例 |
@@ -558,7 +568,7 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 死字段 | 检索 `hasTeam` / `myTeams` / `ignoreScope` | 仅历史注释可命中，代码 0 命中 |
 
 > `server/finish.sh` 为**纯验证脚本**：一次跑完 8 项验证（依赖预检 / compileall / pytest / `node --check` / 残留与名称一致性 / 首次启动配置自检 / `ruff` + `mypy` / Web `vitest`），任一失败项汇总为 `FAIL=1` 退出码；只验证，不修改或删除任何文件，`--verify-only` 为兼容旧用法的等价参数。`ruff`/`mypy` 或 `web/node_modules` 缺失时对应项提示跳过，不判失败。
-> 最近一次验证（`bash server/finish.sh`）：8/8 通过；服务端 `238 passed, 8 skipped`，Web `vitest` `29 passed`，`ruff` + `mypy` 全通过。
+> 最近一次验证（`bash server/finish.sh`）：8/8 通过；服务端 `246 passed, 8 skipped`，Web `vitest` `29 passed`，`ruff` + `mypy` 全通过。
 > 契约对账口径：前端 58 个 action ↔ 后端 58 个 `HANDLERS`；云开发引用、旧名称与死字段在活跃代码中均为 0 命中。
 
 ---
@@ -567,7 +577,8 @@ npm run build               # 类型检查 + 产物 web/dist/
 
 - 小程序端 CommonJS（`require` / `module.exports`），ES6 async/await，不使用 npm 构建。
 - 服务端 Python 3，类型注解，模块级 docstring；配置只从 `app/config.py` 读取。
-- 命名：展示文案用中文「报数机器人AI」；action 用驼峰；数据库列用 snake_case；日期变量 `entry_date` / `effective_from`。
+- 命名：展示文案统一用「MDY报数」；action 用驼峰；数据库列用 snake_case；日期变量 `entry_date` / `effective_from`。
+- 小程序视觉：颜色、渐变、阴影、圆角、状态语义统一从 `styles/tokens.wxss` 派生；页面可保留布局私有样式，但不得在 JS 中保存 hex/rgb/gradient；新增视觉常量必须先落 token，再由页面引用。
 - 注释说明「为什么」而非「做什么」；禁止在前端注释或代码中出现密钥。
 - 改动 `store.js` 签名、`HANDLERS` 集合、`schema.sql` 字段时，必须同步 §4 / §6 与单测。
 

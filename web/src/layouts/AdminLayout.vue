@@ -54,7 +54,7 @@ function logout() {
   <el-container class="shell">
     <el-aside width="220px" class="aside">
       <div class="brand">
-        <div class="brand-name">报数机器人AI</div>
+        <div class="brand-name">MDY报数</div>
         <div class="brand-sub">管理后台</div>
       </div>
       <el-menu :default-active="route.path" router class="menu">

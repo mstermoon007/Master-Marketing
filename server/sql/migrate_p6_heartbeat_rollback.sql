@@ -1,4 +1,4 @@
--- 报数机器人AI · P6 回滚：调度心跳
+-- MDY报数 · P6 回滚：调度心跳
 --
 -- 仅删除 `scheduler_heartbeats`（纯运行状态，不含业务数据）。
 -- 执行前先停调度容器：docker compose stop scheduler

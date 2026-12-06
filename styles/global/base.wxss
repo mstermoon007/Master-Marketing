@@ -1,0 +1,15 @@
+page {
+  background: var(--app-bg);
+  background-attachment: fixed;
+  color: var(--text);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
+  letter-spacing: var(--letter-spacing-tight);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Helvetica Neue", sans-serif;
+}
+
+.page {
+  padding: var(--space-6);
+  box-sizing: border-box;
+  min-height: 100vh;
+}

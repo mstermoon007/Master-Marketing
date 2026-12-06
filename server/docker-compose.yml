@@ -1,4 +1,4 @@
-# 报数机器人AI · Docker Compose（项目 3，与 feasibility-report 完全隔离）
+# MDY报数 · Docker Compose（项目 3，与 feasibility-report 完全隔离）
 # 启动：docker compose up -d --build
 # 停止：docker compose down
 # 数据清理：docker compose down -v  （⚠ 会删除 MySQL 数据卷）
@@ -131,6 +131,11 @@ services:
       DAILY_REMIND_TIME: ${DAILY_REMIND_TIME:-09:00}
       MISSING_REMIND_TIME: ${MISSING_REMIND_TIME:-20:00}
       REMIND_BEFORE_MINUTES: ${REMIND_BEFORE_MINUTES:-30}
+      # P10 日志留存（归档 + 删除）
+      AUDIT_LOG_RETENTION_DAYS: ${AUDIT_LOG_RETENTION_DAYS:-180}
+      NOTIFICATION_LOG_RETENTION_DAYS: ${NOTIFICATION_LOG_RETENTION_DAYS:-180}
+      RETENTION_RUN_TIME: ${RETENTION_RUN_TIME:-03:30}
+      RETENTION_BATCH_SIZE: ${RETENTION_BATCH_SIZE:-1000}
     depends_on:
       mysql:
         condition: service_healthy

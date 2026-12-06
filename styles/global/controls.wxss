@@ -1,0 +1,85 @@
+.btn-primary {
+  background: var(--mm-gradient-primary);
+  color: var(--mm-on-brand);
+  border: none;
+  border-radius: var(--radius-pill);
+  font-size: 30rpx;
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  box-shadow: var(--mm-shadow-primary);
+  transition: transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-standard) var(--ease-standard), opacity var(--motion-fast) var(--ease-standard);
+}
+
+.btn-primary::after {
+  border: none;
+}
+
+.btn-primary[disabled] {
+  opacity: 0.6;
+}
+
+.btn-primary:active {
+  transform: scale(0.98);
+  box-shadow: var(--mm-shadow-sm);
+}
+
+.btn-ghost {
+  background: var(--glass-bg);
+  backdrop-filter: blur(12rpx);
+  -webkit-backdrop-filter: blur(12rpx);
+  color: var(--brand);
+  border: 1rpx solid var(--mm-border-brand);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-body);
+  font-weight: 600;
+  letter-spacing: 0.5rpx;
+  transition: transform var(--motion-fast) var(--ease-standard), background var(--motion-standard) var(--ease-standard), border-color var(--motion-standard) var(--ease-standard);
+}
+
+.btn-ghost::after {
+  border: none;
+}
+
+.btn-ghost:active {
+  transform: scale(0.98);
+  background: var(--brand-weak);
+}
+
+.btn-danger-ghost {
+  background: var(--mm-surface-danger-ghost);
+  backdrop-filter: blur(12rpx);
+  -webkit-backdrop-filter: blur(12rpx);
+  color: var(--danger);
+  border: 1rpx solid var(--mm-border-danger);
+  border-radius: var(--radius-pill);
+  font-size: var(--font-size-caption);
+  font-weight: 600;
+  transition: transform var(--motion-fast) var(--ease-standard), background var(--motion-standard) var(--ease-standard);
+}
+
+.btn-danger-ghost::after {
+  border: none;
+}
+
+.btn-danger-ghost:active {
+  transform: scale(0.98);
+  background: var(--mm-danger-soft);
+}
+
+.input {
+  background: var(--glass-bg);
+  backdrop-filter: blur(10rpx);
+  -webkit-backdrop-filter: blur(10rpx);
+  border: 1rpx solid var(--glass-border);
+  border-radius: var(--radius-md);
+  padding: 18rpx 22rpx;
+  font-size: var(--font-size-base);
+  color: var(--text);
+  box-shadow: var(--mm-shadow-xs);
+  transition: border-color var(--motion-standard) var(--ease-standard), box-shadow var(--motion-standard) var(--ease-standard);
+}
+
+.input:focus {
+  border-color: var(--mm-border-brand);
+  box-shadow: 0 0 0 4rpx var(--brand-weak);
+}

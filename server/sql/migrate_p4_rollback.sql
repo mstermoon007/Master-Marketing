@@ -1,4 +1,4 @@
--- 报数机器人AI · P4 回滚：移除组织与多工作空间结构
+-- MDY报数 · P4 回滚：移除组织与多工作空间结构
 --
 -- ！！有损操作 ！！
 --   - 会删除 workspaces / departments / workspace_members 三张表及其全部数据；

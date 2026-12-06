@@ -51,7 +51,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(
-    title="报数机器人AI API",
+    title="MDY报数 API",
     version=APP_VERSION,
     docs_url=None,
     redoc_url=None,

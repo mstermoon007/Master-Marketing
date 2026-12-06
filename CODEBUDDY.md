@@ -1,11 +1,11 @@
 ---
-description: 报数机器人AI · 项目开发约定（自有服务端架构）
+description: MDY报数 · 项目开发约定（自有服务端架构）
 globs: *
 alwaysApply: true
 inclusion: always
 ---
 
-# 报数机器人AI · 开发约定
+# MDY报数 · 开发约定
 
 本项目**已从微信云开发（CloudBase）完整迁移到自有服务器**，唯一合法的后端形态：
 

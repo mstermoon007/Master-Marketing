@@ -1,8 +1,8 @@
 {
-  "description": "报数机器人AI · 团队日报小程序（微信小程序 + 自有服务端 FastAPI/MySQL）",
+  "description": "MDY报数 · 团队日报小程序（微信小程序 + 自有服务端 FastAPI/MySQL）",
   "compileType": "miniprogram",
   "appid": "wx6359d33c631cec4d",
-  "projectname": "报数机器人AI",
+  "projectname": "MDY报数",
   "miniprogramRoot": "./",
   "setting": {
     "es6": true,

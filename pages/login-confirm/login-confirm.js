@@ -1,11 +1,16 @@
 const session = require('../../utils/session')
 const store = require('../../utils/store')
+const route = require('../../utils/route')
+
+// 票据过期/已使用/无管理权限时重试必然失败，隐藏重试，引导返回小程序重新扫码
+const NON_RETRYABLE_RE = /过期|失效|已使用|无效|仅团队创建人/
 
 Page({
   data: {
     state: 'checking',
     ticket: '',
     message: '',
+    canRetry: true,
     workspaces: [],
   },
 
@@ -35,18 +40,20 @@ Page({
         workspaces: (result && result.workspaces) || [],
       })
     } catch (e) {
+      const message = (e && e.message) || '确认登录失败，请重试'
       this.setData({
         state: 'error',
-        message: (e && e.message) || '确认登录失败，请重试',
+        message: message,
+        canRetry: !NON_RETRYABLE_RE.test(message),
       })
     }
   },
 
   retry: function () {
-    this.setData({ state: 'ready', message: '' })
+    this.setData({ state: 'ready', message: '', canRetry: true })
   },
 
   backHome: function () {
-    wx.navigateTo({ url: '/pages/report/report' })
+    route.goHomeByRole()
   },
 })

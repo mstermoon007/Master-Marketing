@@ -16,7 +16,7 @@ const page = ref(0)
 const pageSize = 100
 
 const filters = reactive({
-  range: [daysAgo(6), today()] as string[],
+  range: [daysAgo(89), today()] as string[],
   templateId: '',
 })
 

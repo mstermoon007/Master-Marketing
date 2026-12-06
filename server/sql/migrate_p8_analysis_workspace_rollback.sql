@@ -1,4 +1,4 @@
--- 报数机器人AI · P8 回滚：移除 analysis_tasks.workspace_id
+-- MDY报数 · P8 回滚：移除 analysis_tasks.workspace_id
 --
 -- 注意：本回滚**有损**——列存的是任务创建时的空间归属快照，
 --       删除后只能靠 JOIN teams 还原「当前」归属，团队迁移过空间的历史会丢失。

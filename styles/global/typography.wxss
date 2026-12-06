@@ -1,0 +1,54 @@
+.card-title {
+  font-size: var(--font-size-subtitle);
+  font-weight: 700;
+  letter-spacing: var(--letter-spacing-tight);
+  line-height: var(--line-height-tight);
+  margin-bottom: var(--space-5);
+}
+
+.eyebrow {
+  color: var(--brand);
+  font-size: var(--font-size-caption);
+  font-weight: 700;
+  letter-spacing: 2rpx;
+}
+
+.title {
+  color: var(--text);
+  font-size: var(--font-size-title);
+  font-weight: 700;
+  line-height: var(--line-height-tight);
+  letter-spacing: var(--letter-spacing-tight);
+}
+
+.display {
+  color: var(--text);
+  font-size: var(--font-size-display);
+  font-weight: 800;
+  line-height: var(--line-height-tight);
+  letter-spacing: 1rpx;
+}
+
+.subtitle {
+  color: var(--text);
+  font-size: var(--font-size-subtitle);
+  font-weight: 700;
+  line-height: var(--line-height-tight);
+}
+
+.body {
+  color: var(--text);
+  font-size: var(--font-size-base);
+  line-height: var(--line-height-normal);
+}
+
+.sub {
+  color: var(--text-sub);
+  font-size: var(--font-size-body);
+}
+
+.muted,
+.weak {
+  color: var(--text-weak);
+  font-size: var(--font-size-caption);
+}

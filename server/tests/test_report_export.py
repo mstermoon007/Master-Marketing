@@ -214,6 +214,19 @@ def test_compare_report_reads_snapshot(monkeypatch):
     assert detail[2][9] == "boom"
 
 
+def test_export_period_allows_180_days():
+    payload = {"startDate": "2026-01-01", "endDate": "2026-06-29"}
+
+    assert report_export._period(payload) == ("2026-01-01", "2026-06-29")
+
+
+def test_export_period_rejects_181_days():
+    payload = {"startDate": "2026-01-01", "endDate": "2026-06-30"}
+
+    with pytest.raises(BusinessError, match="导出周期不能超过 180 天"):
+        report_export._period(payload)
+
+
 def test_unknown_report_type_rejected():
     with pytest.raises(BusinessError, match="不支持"):
         report_export.build_report_export(None, "u1", {"type": "pdf"})

@@ -1,4 +1,4 @@
--- 报数机器人AI · MySQL 8 建表脚本
+-- MDY报数 · MySQL 8 建表脚本
 -- 字符集 utf8mb4 / 排序规则 utf8mb4_0900_ai_ci（MySQL 8 默认）
 -- 执行：mysql -u root -p < sql/schema.sql
 
@@ -336,6 +336,42 @@ CREATE TABLE IF NOT EXISTS `notification_logs` (
   UNIQUE KEY `uk_notify_dedupe` (`user_id`, `notify_type`, `scope_key`, `period_key`),
   KEY `idx_notify_ws_time` (`workspace_id`, `created_at`),
   KEY `idx_notify_team_time` (`team_id`, `created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 审计日志归档：调度作业把超过保留期的 audit_logs 迁入本表（主键与源表一致，可重跑）
+CREATE TABLE IF NOT EXISTS `audit_logs_archive` (
+  `id`           CHAR(24)     NOT NULL,
+  `team_id`      VARCHAR(32)  NULL,
+  `workspace_id` CHAR(24)     NULL,
+  `actor`        VARCHAR(128) NOT NULL COMMENT 'openid',
+  `action`       VARCHAR(64)  NOT NULL,
+  `target_type`  VARCHAR(64)  NULL,
+  `target_id`    VARCHAR(128) NULL,
+  `detail`       JSON         NULL,
+  `created_at`   VARCHAR(32)  NOT NULL,
+  `archived_at`  VARCHAR(32)  NOT NULL COMMENT '迁入归档表的时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_audit_archive_time` (`created_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 通知日志归档：不做去重唯一键，避免不同周期记录被 INSERT IGNORE 吞掉
+CREATE TABLE IF NOT EXISTS `notification_logs_archive` (
+  `id`            CHAR(24)     NOT NULL,
+  `workspace_id`  CHAR(24)     NULL,
+  `team_id`       VARCHAR(32)  NULL,
+  `scope_key`     VARCHAR(64)  NOT NULL DEFAULT '',
+  `user_id`       VARCHAR(128) NOT NULL COMMENT 'openid',
+  `notify_type`   VARCHAR(32)  NOT NULL,
+  `period_key`    VARCHAR(64)  NOT NULL,
+  `template_id`   VARCHAR(64)  NULL,
+  `status`        VARCHAR(16)  NOT NULL DEFAULT 'pending',
+  `error_message` VARCHAR(512) NULL,
+  `payload`       JSON         NULL,
+  `created_at`    VARCHAR(32)  NOT NULL,
+  `sent_at`       VARCHAR(32)  NULL,
+  `archived_at`   VARCHAR(32)  NOT NULL COMMENT '迁入归档表的时间',
+  PRIMARY KEY (`id`),
+  KEY `idx_notify_archive_time` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 调度心跳（P6）：独立 scheduler 容器每 60s 刷新一次，Web 端据此判断调度是否存活

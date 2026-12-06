@@ -60,6 +60,9 @@ jobs:
         with:
           node-version: "22"
 
+      - name: WXSS 模块与主题一致性
+        run: node .github/scripts/check-mini-program-styles.js
+
       - name: node --check
         run: |
           fail=0
@@ -67,7 +70,7 @@ jobs:
           while IFS= read -r file; do
             count=$((count + 1))
             node --check "$file" || fail=1
-          done < <(find app.js utils pages components -name '*.js' -type f)
+          done < <(find app.js utils pages components custom-tab-bar -name '*.js' -type f)
           echo "检查 $count 个文件"
           exit "$fail"
 

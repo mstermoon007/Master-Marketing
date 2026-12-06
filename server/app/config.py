@@ -55,6 +55,13 @@ DAILY_REMIND_TIME = _opt("DAILY_REMIND_TIME", "09:00")
 MISSING_REMIND_TIME = _opt("MISSING_REMIND_TIME", "20:00")
 REMIND_BEFORE_MINUTES = int(_opt("REMIND_BEFORE_MINUTES", "30"))
 
+# ---- 日志保留（归档 + 删除）----
+# 超过保留天数的记录先迁入 *_archive，再从主表删除；0 表示关闭该表清理。
+AUDIT_LOG_RETENTION_DAYS = int(_opt("AUDIT_LOG_RETENTION_DAYS", "180"))
+NOTIFICATION_LOG_RETENTION_DAYS = int(_opt("NOTIFICATION_LOG_RETENTION_DAYS", "180"))
+RETENTION_RUN_TIME = _opt("RETENTION_RUN_TIME", "03:30")
+RETENTION_BATCH_SIZE = int(_opt("RETENTION_BATCH_SIZE", "1000"))
+
 
 def require_runtime_secrets() -> None:
     """启动时校验关键密钥，避免带着空 AppSecret / 空签名密钥上线。"""

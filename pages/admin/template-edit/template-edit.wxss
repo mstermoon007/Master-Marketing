@@ -19,7 +19,7 @@
 }
 
 .picker-box {
-  background: var(--cyan-white, #edfaf8);
+  background: var(--cyan-white);
   border-radius: 12rpx;
   padding: 18rpx 22rpx;
   font-size: 28rpx;

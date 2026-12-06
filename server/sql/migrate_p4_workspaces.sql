@@ -1,4 +1,4 @@
--- 报数机器人AI · P4 迁移：组织与多工作空间
+-- MDY报数 · P4 迁移：组织与多工作空间
 --
 -- 目标：引入「工作空间 → 部门 → 团队」，给既有表补冗余 workspace_id，支持一人多空间。
 -- 前置：已执行 migrate_p2_report_tasks.sql、migrate_p3_analysis.sql。

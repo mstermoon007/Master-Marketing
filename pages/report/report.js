@@ -76,7 +76,6 @@ function buildDateView(date, entryExists, noTemplate) {
   return {
     entryDate: date,
     isBackfill: isBackfill,
-    todayText: today,
     weekName: dateUtil.weekName(date),
     statusText: statusText,
     statusTone: noTemplate ? 'muted' : (entryExists ? 'ok' : 'pending'),
@@ -103,7 +102,6 @@ Page({
     submitting: false,
     errorText: '',
     hintText: '',
-    todayText: '',
     entryDate: '',
     isBackfill: false,
     weekName: '',

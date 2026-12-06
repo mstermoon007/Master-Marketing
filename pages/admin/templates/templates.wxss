@@ -41,18 +41,18 @@
 }
 
 .act-pub {
-  color: #ffffff;
+  color: var(--mm-on-brand);
   background: var(--brand);
 }
 
 .act-arch {
   color: var(--warn);
-  background: var(--accent-weak, #fff1e8);
+  background: var(--accent-weak);
 }
 
 .act-del {
   color: var(--danger);
-  background: #fdf0f0;
+  background: var(--mm-danger-soft);
 }
 
 .rule-tip {

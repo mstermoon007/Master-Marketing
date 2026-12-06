@@ -1,4 +1,4 @@
-# 报数机器人AI · FastAPI 后端镜像
+# MDY报数 · FastAPI 后端镜像
 # 基础镜像与服务器现有可行性报告项目保持一致（python:3.13-slim）
 #
 # 构建：docker build -f server/Dockerfile -t jinribao-backend .

@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 报数机器人AI · 静态验证（不修改源码文件，仅生成工具缓存）
+# MDY报数 · 静态验证（不修改源码文件，仅生成工具缓存）
 #
 # 用法（在项目根目录执行；其它目录执行也可以，脚本会自行 cd 到项目根）：
 #   bash server/finish.sh
@@ -157,5 +157,5 @@ if [ "$FAIL" -eq 0 ]; then
 else
   echo "=== 完成：存在失败项，见上方 ↑ ==="
 fi
-echo "部署迁移：server/sql/migrate_p2_report_tasks.sql → server/sql/migrate_p3_analysis.sql → server/sql/migrate_p4_workspaces.sql → server/sql/migrate_p5_web_tickets.sql → server/sql/migrate_p6_notifications.sql → server/sql/migrate_p6_heartbeat.sql → server/sql/migrate_p7_notify_scope.sql → server/sql/migrate_p8_analysis_workspace.sql → server/sql/migrate_p9_analysis_comparisons.sql"
+echo "部署迁移：server/sql/migrate_p2_report_tasks.sql → server/sql/migrate_p3_analysis.sql → server/sql/migrate_p4_workspaces.sql → server/sql/migrate_p5_web_tickets.sql → server/sql/migrate_p6_notifications.sql → server/sql/migrate_p6_heartbeat.sql → server/sql/migrate_p7_notify_scope.sql → server/sql/migrate_p8_analysis_workspace.sql → server/sql/migrate_p9_analysis_comparisons.sql → server/sql/migrate_p10_log_archive.sql"
 exit "$FAIL"

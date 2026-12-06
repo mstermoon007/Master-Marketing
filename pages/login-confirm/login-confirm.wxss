@@ -6,12 +6,12 @@
 
 .card {
   padding: 48rpx 36rpx;
-  border-radius: 28rpx;
+  border-radius: var(--radius-xl);
   background: var(--glass-strong);
   backdrop-filter: blur(var(--glass-blur));
   -webkit-backdrop-filter: blur(var(--glass-blur));
   border: 1rpx solid var(--glass-border);
-  box-shadow: 0 16rpx 48rpx rgba(0, 92, 92, 0.12);
+  box-shadow: var(--mm-shadow-md);
 }
 
 .title {
@@ -50,7 +50,7 @@
 .space {
   margin-top: 16rpx;
   padding: 20rpx 24rpx;
-  border-radius: 16rpx;
+  border-radius: var(--radius-md);
   background: var(--glass-bg);
   border: 1rpx solid var(--glass-border);
   font-size: 28rpx;
@@ -59,16 +59,24 @@
 
 .primary {
   margin-top: 48rpx;
-  background: linear-gradient(135deg, var(--brand), var(--brand-deep));
-  color: #ffffff;
+  background: var(--mm-gradient-primary);
+  color: var(--mm-on-brand);
   border: none;
-  border-radius: 44rpx;
+  border-radius: var(--radius-pill);
   font-size: 32rpx;
-  box-shadow: 0 8rpx 24rpx rgba(0, 112, 112, 0.24);
+  font-weight: 700;
+  letter-spacing: 1rpx;
+  box-shadow: var(--mm-shadow-primary);
+  transition: transform var(--motion-fast) var(--ease-standard), box-shadow var(--motion-standard) var(--ease-standard), opacity var(--motion-fast) var(--ease-standard);
 }
 
 .primary::after {
   border: none;
+}
+
+.primary:active {
+  transform: scale(0.98);
+  box-shadow: var(--mm-shadow-sm);
 }
 
 .ghost {
@@ -77,9 +85,16 @@
   backdrop-filter: blur(12rpx);
   -webkit-backdrop-filter: blur(12rpx);
   color: var(--brand);
-  border: 1rpx solid rgba(0, 140, 140, 0.24);
-  border-radius: 44rpx;
+  border: 1rpx solid var(--mm-border-brand);
+  border-radius: var(--radius-pill);
   font-size: 32rpx;
+  font-weight: 600;
+  transition: transform var(--motion-fast) var(--ease-standard), background var(--motion-standard) var(--ease-standard);
+}
+
+.ghost:active {
+  transform: scale(0.98);
+  background: var(--brand-weak);
 }
 
 .ghost::after {

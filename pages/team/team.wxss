@@ -22,7 +22,7 @@
   background: var(--glass-strong);
   color: var(--brand);
   font-weight: 600;
-  box-shadow: 0 4rpx 16rpx rgba(0, 92, 92, 0.08);
+  box-shadow: var(--mm-shadow-soft);
 }
 
 .form-line {

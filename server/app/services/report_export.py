@@ -15,7 +15,7 @@ from .. import db
 from ..handlers.common import BusinessError, require_date, require_manager
 from . import compare, dataset, engine, metrics, org, personal
 
-_MAX_DAYS = 366
+_MAX_DAYS = 180
 _MAX_MEMBERS = 5000
 _MAX_TEAMS = 200
 

@@ -31,7 +31,7 @@
 
 .range-chip.active {
   background: var(--brand);
-  color: #ffffff;
+  color: var(--mm-on-brand);
 }
 
 .metric-grid {
@@ -78,7 +78,7 @@
 }
 
 .day-fill.bad {
-  background: #e6a23c;
+  background: var(--mm-status-warning);
 }
 
 .day-fill.idle {
@@ -97,7 +97,7 @@
 }
 
 .day-status.bad {
-  color: #e6a23c;
+  color: var(--mm-status-warning);
 }
 
 .field-block {

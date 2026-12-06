@@ -1,4 +1,4 @@
--- 报数机器人AI · P9 回滚：删除横向对比表
+-- MDY报数 · P9 回滚：删除横向对比表
 --
 -- 只删除 analysis_comparisons（B1 新增），不影响 analysis_tasks / analysis_results
 -- 等基础分析数据。重复执行无副作用。

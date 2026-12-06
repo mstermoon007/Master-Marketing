@@ -31,7 +31,6 @@ const departmentOptions = computed(() => {
   walk(ws.departments, 0)
   return out
 })
-const teamName = computed(() => ws.teams.find((t) => t.team_id === reportTeamId.value)?.name || reportTeamId.value)
 const comparison = computed(() => comparisons.value.find((item) => item.id === comparisonId.value))
 
 const dateRange = computed(() => ({

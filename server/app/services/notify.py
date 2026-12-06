@@ -90,7 +90,7 @@ def _cut(value, limit: int = 20) -> str:
 
 def _template_data(team_name, title, day, count=None) -> dict:
     data = {
-        "thing1": {"value": _cut(team_name) or "报数机器人"},
+        "thing1": {"value": _cut(team_name) or "MDY报数"},
         "thing2": {"value": _cut(title) or "填报提醒"},
         "date3": {"value": day},
     }

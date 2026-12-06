@@ -106,7 +106,7 @@
 }
 
 .chip {
-  background: var(--cyan-white, #edfaf8);
+  background: var(--cyan-white);
   border-radius: 12rpx;
   padding: 10rpx 14rpx;
   display: flex;

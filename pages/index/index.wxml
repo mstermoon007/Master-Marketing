@@ -2,8 +2,12 @@
   <view class="banner" bindtap="goAuth" hover-class="promo-hover">
     <view class="brand-row">
       <view class="brand-text">
-        <view class="brand">报数机器人AI</view>
+        <view class="brand">MDY报数</view>
         <view class="brand-sub">让团队日报更简单</view>
+      </view>
+      <view class="scan-btn" bindtap="scanPcQr" hover-class="promo-hover">
+        <view class="scan-icon"></view>
+        <text>扫一扫</text>
       </view>
     </view>
   </view>
@@ -16,7 +20,7 @@
       </view>
       <view class="tools-grid">
         <view class="tool-item" wx:for="{{quickEntries}}" wx:key="label" bindtap="goAuth" hover-class="promo-hover">
-          <view class="tool-icon" style="background: {{item.color}}">{{item.glyph}}</view>
+          <view class="tool-icon tone-{{item.tone}}">{{item.glyph}}</view>
           <view class="tool-label">{{item.label}}</view>
         </view>
       </view>
@@ -30,7 +34,7 @@
     </view>
     <view class="feature-grid">
       <view class="feature-card" wx:for="{{features}}" wx:key="title" bindtap="goAuth" hover-class="promo-hover">
-        <view class="feature-visual" style="background: {{item.color}}">
+        <view class="feature-visual tone-{{item.tone}}">
           <view class="feature-deco feature-deco-a"></view>
           <view class="feature-deco feature-deco-b"></view>
           <view class="feature-glyph">{{item.glyph}}</view>
@@ -64,7 +68,7 @@
     duration="{{400}}"
   >
     <swiper-item wx:for="{{slides}}" wx:key="title">
-      <view class="slide" style="background: {{item.bg}}" bindtap="goAuth" hover-class="promo-hover">
+      <view class="slide tone-{{item.tone}}" bindtap="goAuth" hover-class="promo-hover">
         <view class="slide-title">{{item.title}}</view>
         <view class="slide-desc">{{item.desc}}</view>
       </view>

@@ -3,7 +3,7 @@
 部署约定：
 - backend 容器保持 `gunicorn -w 2`，并设置 `SCHEDULER_ENABLED=0`；
 - scheduler 容器复用同一镜像，command 为 `python -m app.scheduler_worker`；
-- 三类作业复用 `services/notify.py`，调度时间全部来自环境变量。
+- 各类作业复用 `services/notify.py` / `services/retention.py`，调度时间全部来自环境变量。
 
 停止行为：
 - 收到 SIGTERM/SIGINT 后停止接受新作业，并等待当前作业结束；
@@ -26,6 +26,7 @@ from .services import notify
 from .services.scheduler import (
     DB_WAIT_TIMEOUT_SECONDS,
     add_heartbeat_job,
+    add_retention_job,
     parse_hm,
     wait_for_db,
     with_conn,
@@ -70,6 +71,7 @@ def _build_scheduler() -> BlockingScheduler:
         name="截止前提醒",
         replace_existing=True,
     )
+    add_retention_job(sched)
     add_heartbeat_job(sched)
     return sched
 

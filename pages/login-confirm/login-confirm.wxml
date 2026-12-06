@@ -22,7 +22,7 @@
 
     <block wx:if="{{state === 'error'}}">
       <view class="error">{{message}}</view>
-      <button wx:if="{{ticket}}" class="primary" bindtap="retry">重试</button>
+      <button wx:if="{{ticket && canRetry}}" class="primary" bindtap="retry">重试</button>
       <button class="ghost" bindtap="backHome">返回小程序</button>
     </block>
   </view>
