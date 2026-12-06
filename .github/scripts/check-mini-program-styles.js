@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/* 小程序 WXSS 模块、主题 token 与原生颜色的一致性检查，无第三方依赖。 */
+/* 小程序 WXSS 模块、主题 token、颜色来源与旧名称的一致性检查，无第三方依赖。 */
 const fs = require('fs')
 const path = require('path')
 const { spawnSync } = require('child_process')
@@ -153,6 +153,17 @@ for (const reference of references) {
   if (!definitions.has(reference.name)) fail(reference.file, `引用了未定义的 token ${reference.name}`)
 }
 
+// 主题唯一来源：除 tokens.wxss 外不得再出现颜色/渐变字面量。
+const wxssColorPattern = /#(?:[\da-fA-F]{3,4}|[\da-fA-F]{6}|[\da-fA-F]{8})\b|(?:rgba?|hsla?|linear-gradient|radial-gradient)\s*\(/
+for (const file of wxssFiles) {
+  if (rel(file) === 'styles/tokens.wxss') continue
+  const clean = stripComments(read(file))
+  const matched = clean.match(wxssColorPattern)
+  if (!matched) continue
+  const line = clean.slice(0, clean.indexOf(matched[0])).split('\n').length
+  fail(file, `第 ${line} 行硬编码颜色「${matched[0].trim()}」，请在 styles/tokens.wxss 定义 token`)
+}
+
 const jsonFiles = [
   abs('app.json'),
   ...walk('pages', '.json'),
@@ -205,9 +216,15 @@ const colorPattern = /#(?:[\da-fA-F]{3,4}|[\da-fA-F]{6}|[\da-fA-F]{8})\b|(?:rgba
 for (const file of jsFiles) {
   const result = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8' })
   if (result.status !== 0) fail(file, `JS 语法检查失败：${(result.stderr || result.stdout).trim()}`)
-  if (rel(file) !== 'pages/index/index.js' && colorPattern.test(read(file))) {
+  if (colorPattern.test(read(file))) {
     fail(file, 'JS 中不得保存展示颜色或渐变，请改用 WXSS token 与语义 class')
   }
+}
+
+// 旧项目名称只允许存在于历史文档，不得回流到小程序产物。
+const legacyNamePattern = /今日报数|日工作记录|报数机器人/
+for (const file of [...jsFiles, ...wxmlFiles, ...wxssFiles, ...jsonFiles]) {
+  if (legacyNamePattern.test(read(file))) fail(file, '包含旧项目名称，请统一为「MDY报数」')
 }
 
 const tokenText = stripComments(read(abs('styles/tokens.wxss')))

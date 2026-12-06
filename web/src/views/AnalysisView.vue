@@ -10,9 +10,9 @@ import type {
   AnalysisTaskRow,
   AnalysisTaskView,
   ComparisonTeam,
-  DepartmentNode,
 } from '../api/types'
 import { daysAgo, today } from '../utils/date'
+import { flattenDepartmentOptions } from '../utils/departments'
 
 const ws = useWorkspaceStore()
 const activeTab = ref<'team' | 'compare'>('team')
@@ -38,17 +38,7 @@ const compareDialog = reactive({
 })
 
 const teamOptions = computed(() => ws.teams.map((t) => ({ label: t.name, value: t.team_id })))
-const departmentOptions = computed(() => {
-  const out: Array<{ label: string; value: string }> = []
-  const walk = (nodes: DepartmentNode[], depth: number) => {
-    nodes.forEach((node) => {
-      out.push({ label: `${'　'.repeat(depth)}${node.name}`, value: node.id })
-      walk(node.children || [], depth + 1)
-    })
-  }
-  walk(ws.departments, 0)
-  return out
-})
+const departmentOptions = computed(() => flattenDepartmentOptions(ws.departments))
 
 async function load() {
   if (!ws.currentTeamId) {

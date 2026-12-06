@@ -58,7 +58,7 @@ else
   fi
 fi
 
-echo "=== 验证 4/8 小程序 JS 语法 ==="
+echo "=== 验证 4/8 小程序 JS 语法与样式一致性 ==="
 if command -v node >/dev/null 2>&1; then
   JS_FAIL=0
   JS_COUNT=0
@@ -71,6 +71,12 @@ if command -v node >/dev/null 2>&1; then
     echo "  node --check：$JS_COUNT 个文件全部通过"
   else
     echo "  node --check：有语法错误 ↑"
+    note_fail
+  fi
+  if node .github/scripts/check-mini-program-styles.js; then
+    echo "  WXSS/token/颜色来源检查：通过"
+  else
+    echo "  WXSS/token/颜色来源检查：未通过 ↑"
     note_fail
   fi
 else
@@ -92,7 +98,7 @@ if grep -rnE "今日报数|日工作记录" \
     --include='*.js' --include='*.json' --include='*.wxml' --include='*.wxss' \
     --include='*.md' --include='*.py' --include='*.sql' --include='*.sh' \
     --exclude-dir=.workbuddy --exclude-dir=.codebuddy --exclude-dir=.agents \
-    --exclude-dir=.venv --exclude-dir=.git --exclude='finish.sh' \
+    --exclude-dir=.venv --exclude-dir=.git --exclude-dir=.github --exclude='finish.sh' \
     . 2>/dev/null; then
   echo "  ↑ 旧名称仍有命中，请人工确认"
   note_fail

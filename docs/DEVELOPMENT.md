@@ -124,7 +124,7 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 
 | 路径 | 职责 |
 |---|---|
-| `web/` | Vue 3 管理后台（Vite + TS + Element Plus + Pinia），与 API 同域部署；含工作台/组织/模板/任务/数据/分析/通知记录/审计 |
+| `web/` | Vue 3 管理后台（Vite + TS + Element Plus + Pinia），与 API 同域部署；含工作台/组织/模板/任务/数据/报表/分析/通知记录/审计 |
 | `web/src/utils/storage.ts` | token / 工作空间 / 团队本地存储键与统一清理 |
 
 ### 服务端（`server/`）
