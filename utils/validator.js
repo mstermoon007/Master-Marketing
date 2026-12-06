@@ -76,4 +76,4 @@ function validateRow(values, fields) {
   return keys.length > 0 ? errors : null
 }
 
-module.exports = { validateRow, isNumeric, toNumber }
+module.exports = { validateRow }

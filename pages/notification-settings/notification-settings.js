@@ -5,8 +5,6 @@ const subscribe = require('../../utils/subscribe')
 Page({
   data: {
     authState: 'checking',
-    signedIn: false,
-    loading: false,
     teamId: '',
     teamName: '',
     workspaceName: '',
@@ -16,17 +14,17 @@ Page({
   },
 
   onShow: async function () {
+    wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
     this.setData({ authState: 'checking', errorText: '' })
     try {
       const ctx = await session.loadContext()
       if (!ctx.uid) {
-        this.setData({ authState: 'signed-out', signedIn: false })
+        this.setData({ authState: 'signed-out' })
         return
       }
       if (!ctx.team) {
         this.setData({
           authState: 'ready',
-          signedIn: true,
           teamId: '',
           errorText: '请先创建或加入团队后再设置通知',
         })
@@ -34,7 +32,6 @@ Page({
       }
       this.setData({
         authState: 'ready',
-        signedIn: true,
         teamId: ctx.team.team_id,
         teamName: ctx.team.name || '',
         workspaceName: (ctx.workspace && ctx.workspace.name) || '',
@@ -44,7 +41,6 @@ Page({
     } catch (e) {
       this.setData({
         authState: 'ready',
-        signedIn: session.hasSession(),
         errorText: (e && e.message) || '加载失败',
       })
     }
@@ -52,7 +48,6 @@ Page({
 
   loadSettings: async function () {
     if (!this.data.teamId) return
-    this.setData({ loading: true })
     try {
       const res = await store.getNotificationSettings(this.data.teamId)
       const settings = (res && res.settings) || []
@@ -64,7 +59,6 @@ Page({
     } catch (e) {
       this.setData({ errorText: (e && e.message) || '通知设置加载失败' })
     }
-    this.setData({ loading: false })
   },
 
   toggleSetting: async function (e) {

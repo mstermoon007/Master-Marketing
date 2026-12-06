@@ -15,6 +15,7 @@ Page({
   },
 
   onLoad: function (options) {
+    wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
     let scene = (options && options.scene) || ''
     try {
       scene = decodeURIComponent(scene)

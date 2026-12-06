@@ -11,6 +11,7 @@ Page({
   },
 
   onLoad: function (options) {
+    wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
     this.templateId = options && options.id ? options.id : null
   },
 

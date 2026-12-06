@@ -195,6 +195,7 @@ Page({
   scopeMemberIds: [],
 
   onLoad: function (options) {
+    wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
     if (options && options.id) {
       this.setData({ editId: options.id, isNew: false })
     }

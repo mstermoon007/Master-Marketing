@@ -18,6 +18,7 @@ Page({
   },
 
   onShow: async function () {
+    wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
     this.setData({ loading: true, errorText: '' })
     try {
       const ctx = await session.loadContext()

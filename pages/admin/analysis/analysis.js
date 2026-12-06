@@ -38,8 +38,6 @@ Page({
     showRules: false,
     from: '',
     to: '',
-    todayText: '',
-    teamName: '',
     metricDefs: [],
     rules: [],
     tasks: [],
@@ -62,6 +60,7 @@ Page({
   },
 
   onShow: async function () {
+    wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
     this.setData({ loading: true, errorText: '' })
     try {
       const ctx = await session.loadContext()
@@ -81,8 +80,6 @@ Page({
       const today = dateUtil.today()
       this.setData({
         loading: false,
-        teamName: ctx.team.name,
-        todayText: today,
         from: this.data.from || dateUtil.addDays(today, -6),
         to: this.data.to || today,
       })

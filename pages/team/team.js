@@ -16,11 +16,9 @@ function roleText(role) {
 Page({
   data: {
     checking: true,
-    signedIn: false,
     hasOrg: false,
     spaces: [],
     workspace: null,
-    workspaceRole: '',
     workspaceRoleText: '',
     teams: [],
     currentWorkspaceId: '',
@@ -35,6 +33,7 @@ Page({
   },
 
   onShow: async function () {
+    wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
     this.setData({ checking: true, errorText: '' })
     try {
       const ctx = await session.loadContext(true)
@@ -43,18 +42,25 @@ Page({
         return
       }
       const spaces = await store.listMyWorkspaces()
+      // 首页分享卡片带来的邀请码：首次进入时预填，避免接收者手动输入
+      const app = getApp()
+      const pendingInvite = (app && app.globalData && app.globalData.pendingInvite) || ''
+      let inviteCode = this.data.inviteCode
+      if (!inviteCode && pendingInvite) {
+        inviteCode = String(pendingInvite).trim().toUpperCase()
+        if (app && app.globalData) app.globalData.pendingInvite = ''
+      }
       this.setData({
         checking: false,
-        signedIn: true,
         hasOrg: !!(ctx.workspace || (spaces && spaces.length)),
         spaces: spaces || [],
         workspace: ctx.workspace || null,
-        workspaceRole: ctx.workspaceRole || '',
         workspaceRoleText: roleText(ctx.workspaceRole),
         teams: ctx.teams || [],
         currentWorkspaceId: ctx.workspace ? ctx.workspace.id : '',
         currentTeamId: ctx.team ? ctx.team.team_id : '',
         mode: 'join',
+        inviteCode: inviteCode,
       })
     } catch (e) {
       this.setData({ checking: false, errorText: e.message || '加载失败' })
@@ -90,7 +96,6 @@ Page({
       const ctx = await session.switchTeam(teamId)
       this.setData({
         workspace: ctx.workspace,
-        workspaceRole: ctx.workspaceRole || '',
         workspaceRoleText: roleText(ctx.workspaceRole),
         teams: ctx.teams || [],
         currentWorkspaceId: ctx.workspace ? ctx.workspace.id : '',
@@ -115,7 +120,6 @@ Page({
       const ctx = await session.switchSpace(workspaceId)
       this.setData({
         workspace: ctx.workspace,
-        workspaceRole: ctx.workspaceRole || '',
         workspaceRoleText: roleText(ctx.workspaceRole),
         teams: ctx.teams || [],
         currentWorkspaceId: ctx.workspace ? ctx.workspace.id : '',

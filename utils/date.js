@@ -102,7 +102,6 @@ function weekName(dateStr) {
 }
 
 module.exports = {
-  today, fmtDate, parseDate, addDays, rangeOf, periodLabel,
-  weekStart, monthStart, monthEnd, yearStart, yearEnd,
-  BACKFILL_DAYS, minEntryDate, isEntryDateAllowed, weekName,
+  today, fmtDate, addDays, rangeOf, periodLabel,
+  monthStart, BACKFILL_DAYS, isEntryDateAllowed, weekName,
 }

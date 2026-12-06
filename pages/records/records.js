@@ -22,6 +22,7 @@ Page({
   },
 
   onShow: async function () {
+    wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
     const app = getApp()
     if (app && typeof app.syncTabBar === 'function') app.syncTabBar(1)
     this.setData({ authState: 'checking', loading: true, errorText: '' })

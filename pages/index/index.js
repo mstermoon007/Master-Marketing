@@ -1,4 +1,5 @@
 const route = require('../../utils/route')
+const session = require('../../utils/session')
 
 // PC 管理端登录二维码（小程序码）携带 32 位 hex ticket，兼容 scene=/ticket= 参数与纯 ticket 文本
 const TICKET_RE = /(?:scene|ticket)=([0-9a-fA-F]{32})/
@@ -62,9 +63,41 @@ Page({
     ],
   },
 
+  onLoad: function (options) {
+    // 分享卡片落地：记录邀请码，登录后进入「加入团队」自动预填
+    const invite = options && options.invite ? String(options.invite).trim().toUpperCase() : ''
+    if (invite) {
+      const app = getApp()
+      if (app && app.globalData) app.globalData.pendingInvite = invite
+    }
+  },
+
   onShow: function () {
     const app = getApp()
     if (app && typeof app.syncTabBar === 'function') app.syncTabBar(0)
+    // 已登录用户预加载身份：分享时需要区分团队创建者，未加载时按普通主页处理
+    if (!session.hasSession()) return
+    if (app && app.globalData && app.globalData.loaded) return
+    session.loadContext().catch(function () {})
+  },
+
+  // 仅团队创建者分享时带邀请码；未登录 / 非创建者统一分享小程序主页
+  onShareAppMessage: function () {
+    const app = getApp()
+    const globalData = app && app.globalData ? app.globalData : {}
+    const team = globalData.team
+    const isTeamOwner = !!(
+      globalData.uid &&
+      team &&
+      team.team_id &&
+      globalData.member &&
+      globalData.member.role === 'owner'
+    )
+    const invite = isTeamOwner ? '?invite=' + encodeURIComponent(team.team_id) : ''
+    return {
+      title: 'MDY报数 · 团队日报',
+      path: '/pages/index/index' + invite,
+    }
   },
 
   goAuth: function () {

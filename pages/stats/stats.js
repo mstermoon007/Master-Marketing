@@ -18,8 +18,6 @@ function rangeOf(key) {
 Page({
   data: {
     authState: 'checking',
-    signedIn: false,
-    loading: false,
     teamId: '',
     teamName: '',
     ranges: RANGES,
@@ -32,17 +30,17 @@ Page({
   },
 
   onShow: async function () {
+    wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
     this.setData({ authState: 'checking', errorText: '' })
     try {
       const ctx = await session.loadContext()
       if (!ctx.uid) {
-        this.setData({ authState: 'signed-out', signedIn: false })
+        this.setData({ authState: 'signed-out' })
         return
       }
       if (!ctx.team) {
         this.setData({
           authState: 'ready',
-          signedIn: true,
           teamId: '',
           errorText: '请先创建或加入团队后再查看统计',
         })
@@ -50,7 +48,6 @@ Page({
       }
       this.setData({
         authState: 'ready',
-        signedIn: true,
         teamId: ctx.team.team_id,
         teamName: ctx.team.name || '',
       })
@@ -58,7 +55,6 @@ Page({
     } catch (e) {
       this.setData({
         authState: 'ready',
-        signedIn: session.hasSession(),
         errorText: (e && e.message) || '加载失败',
       })
     }
@@ -68,7 +64,6 @@ Page({
     if (!this.data.teamId) return
     const range = rangeOf(this.data.rangeKey)
     this.setData({
-      loading: true,
       errorText: '',
       rangeText: range[0] + ' ~ ' + range[1],
     })
@@ -92,7 +87,6 @@ Page({
     } catch (e) {
       this.setData({ errorText: (e && e.message) || '统计加载失败' })
     }
-    this.setData({ loading: false })
   },
 
   switchRange: function (e) {

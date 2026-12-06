@@ -210,7 +210,6 @@ module.exports = {
   loadContext,
   switchTeam,
   switchSpace,
-  clearContext,
   signOut,
   isManager,
 }

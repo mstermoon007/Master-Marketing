@@ -110,7 +110,6 @@ Component({
 
   data: {
     fields: [],
-    entryMode: 'single',
     rows: [],
     repeatable: false,
   },
@@ -153,7 +152,6 @@ Component({
       })
       this.setData({
         fields: fields,
-        entryMode: tpl.entry_mode || 'single',
         repeatable: repeatable,
         rows: rows,
       })

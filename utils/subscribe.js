@@ -90,7 +90,6 @@ function requestNotifications(teamId, options) {
 }
 
 module.exports = {
-  CACHE_KEY: CACHE_KEY,
   loadTemplates: loadTemplates,
   refreshTemplates: refreshTemplates,
   requestNotifications: requestNotifications,

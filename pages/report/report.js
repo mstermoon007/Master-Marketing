@@ -116,6 +116,7 @@ Page({
   ctx: null,
 
   onLoad: function (options) {
+    wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
     this._pendingDate = options && options.date ? options.date : ''
   },
 
