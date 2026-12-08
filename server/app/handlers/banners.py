@@ -71,12 +71,6 @@ def _clean_banner(payload):
     if link_type == "page":
         if not link_value or not _PAGE_RE.fullmatch(link_value):
             raise BusinessError("站内页面地址需以 /pages/ 开头")
-    elif link_type == "web":
-        if not link_value or not link_value.lower().startswith("https://"):
-            raise BusinessError("外部链接必须是 HTTPS")
-    elif link_type == "contact":
-        if not link_value:
-            raise BusinessError("联系方式不能为空")
     else:
         link_value = None
 

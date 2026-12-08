@@ -90,9 +90,23 @@ def test_save_rejects_invalid_page_link(monkeypatch):
         _save(monkeypatch, _payload(link_value="https://evil.example.com"))
 
 
-def test_save_rejects_invalid_web_link(monkeypatch):
-    with pytest.raises(BusinessError, match="HTTPS"):
-        _save(monkeypatch, _payload(link_type="web", link_value="http://evil.example.com"))
+@pytest.mark.parametrize("link_type,link_value", [
+    ("web", "https://example.com/landing"),
+    ("contact", "support@example.com"),
+])
+def test_save_rejects_unsupported_link_types(monkeypatch, link_type, link_value):
+    monkeypatch.setattr(
+        home_banners, "save_banner",
+        lambda *a: pytest.fail("不支持的跳转类型不应写入数据库"))
+    with pytest.raises(BusinessError, match="跳转类型不合法"):
+        banners.save_home_banner(
+            None, "openid-owner", _payload(link_type=link_type, link_value=link_value))
+
+
+def test_save_accepts_page_link(monkeypatch):
+    result = _save(monkeypatch, _payload())
+    assert result["banner"]["link_type"] == "page"
+    assert result["banner"]["link_value"] == "/pages/report/report"
 
 
 def test_save_rejects_reversed_schedule(monkeypatch):

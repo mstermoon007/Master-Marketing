@@ -6,7 +6,7 @@
           <view class="brand">MDY报数</view>
           <view class="brand-sub">让团队日报更简单</view>
         </view>
-        <view class="scan-btn" bindtap="scanPcQr" hover-class="promo-hover">
+        <view class="scan-btn" catchtap="scanPcQr" hover-class="promo-hover">
           <view class="scan-icon"></view>
           <text>扫一扫</text>
         </view>

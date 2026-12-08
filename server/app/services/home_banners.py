@@ -21,7 +21,7 @@ ADMIN_COLUMNS = (
     "sort", "status", "is_ad", "start_at", "end_at", "created_at", "updated_at",
 )
 
-LINK_TYPES = ("none", "page", "web", "contact")
+LINK_TYPES = ("none", "page")
 STATUSES = ("active", "inactive")
 
 _ID_RE = re.compile(r"^[0-9a-f]{24}$")
@@ -76,11 +76,18 @@ _STATS_UPSERT_SQL = """
 
 
 def list_public_banners(conn, now: Optional[str] = None, limit: int = 3) -> list:
-    """返回首页可展示的 Banner，最多 3 条。"""
+    """返回首页可展示的 Banner；历史不支持类型仅在读时降级，不回写数据库。"""
     moment = now or db.now_iso()
     size = max(1, min(int(limit), 3))
     rows = db.query(conn, _FILTER_SQL, (moment, moment, size))
-    return [{col: row.get(col) for col in PUBLIC_COLUMNS} for row in rows]
+    items = []
+    for row in rows:
+        item = {col: row.get(col) for col in PUBLIC_COLUMNS}
+        if item["link_type"] not in LINK_TYPES:
+            item["link_type"] = "none"
+            item["link_value"] = None
+        items.append(item)
+    return items
 
 
 def list_admin_banners(conn) -> list:

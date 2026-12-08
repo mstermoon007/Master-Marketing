@@ -25,8 +25,6 @@ const SLOTS = [1, 2, 3]
 const LINK_TYPES = [
   { value: 'none', label: '不跳转' },
   { value: 'page', label: '站内页面' },
-  { value: 'web', label: '外部网页' },
-  { value: 'contact', label: '联系方式' },
 ]
 
 function emptyForm(slot: number): BannerForm {
@@ -222,7 +220,7 @@ onMounted(async () => {
             <el-input
               v-model="forms[slot].link_value"
               :disabled="forms[slot].link_type === 'none'"
-              :placeholder="forms[slot].link_type === 'page' ? '/pages/report/report' : '跳转地址或联系方式'"
+              :placeholder="forms[slot].link_type === 'page' ? '/pages/report/report' : '不跳转时无需填写'"
             />
           </el-form-item>
           <div class="inline">

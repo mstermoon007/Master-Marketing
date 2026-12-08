@@ -1,4 +1,5 @@
 """首页 3 图 Banner：公开接口契约与服务层字段裁剪。"""
+import pytest
 from fastapi.testclient import TestClient
 
 from app import main
@@ -53,3 +54,28 @@ def test_service_only_returns_public_fields_and_caps_at_three(monkeypatch):
     assert captured["args"][2] == 3
     assert "`status` = 'active'" in captured["sql"]
     assert "`start_at`" in captured["sql"] and "`end_at`" in captured["sql"]
+
+
+@pytest.mark.parametrize("legacy_type,legacy_value", [
+    ("web", "https://example.com/legacy"),
+    ("contact", "support@example.com"),
+])
+def test_public_service_degrades_legacy_link_types_without_writing(
+        monkeypatch, legacy_type, legacy_value):
+    row = {
+        "id": "c" * 24, "slot": 1, "title": "历史 Banner", "description": "说明",
+        "image_url": None, "link_type": legacy_type, "link_value": legacy_value,
+        "is_ad": 0,
+    }
+    monkeypatch.setattr(home_banners.db, "query", lambda *a: [row])
+    monkeypatch.setattr(
+        home_banners.db, "execute",
+        lambda *a, **k: pytest.fail("公开读取不应自动改写历史 Banner"))
+
+    banners = home_banners.list_public_banners(object())
+
+    assert banners == [{
+        **row,
+        "link_type": "none",
+        "link_value": None,
+    }]
