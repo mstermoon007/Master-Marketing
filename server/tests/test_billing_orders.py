@@ -264,3 +264,72 @@ def test_review_approve_returns_billing(monkeypatch):
     })
     assert result["order"]["id"] == "o1"
     assert result["billing"]["workspaceId"] == "W1"
+
+
+def test_submit_proof_rejects_user_without_order_workspace_permission(monkeypatch):
+    """凭证权限必须按订单所属空间判定，而不是信任客户端空间上下文。"""
+    monkeypatch.setattr(handler, "is_platform_admin", lambda uid: False)
+    monkeypatch.setattr(handler.billing_orders, "get_order",
+                        lambda conn, oid: {"id": oid, "workspace_id": "W-A",
+                                           "status": "pending"})
+
+    def deny(conn, uid, workspace_id):
+        assert workspace_id == "W-A"
+        raise BusinessError("需要工作空间管理员权限")
+
+    monkeypatch.setattr(handler, "require_workspace_role", deny)
+    monkeypatch.setattr(handler.billing_orders, "submit_proof",
+                        lambda *a: pytest.fail("越权时不应执行状态更新"))
+    with pytest.raises(BusinessError, match="管理员权限"):
+        handler.submit_billing_proof(None, "u-other", {
+            "orderId": "o1", "proofText": "4200001", "workspaceId": "W-B",
+        })
+
+
+def test_submit_proof_uses_order_workspace_for_dual_workspace_admin(monkeypatch):
+    """双空间管理员提交任一所属空间订单均合法，不接收当前选中空间参数。"""
+    checked = []
+
+    def allow(conn, uid, workspace_id):
+        checked.append(workspace_id)
+        return {"id": workspace_id}, {"role": "owner"}
+
+    monkeypatch.setattr(handler, "require_workspace_role", allow)
+    monkeypatch.setattr(handler, "is_platform_admin", lambda uid: False)
+    pending = {"id": "o1", "workspace_id": "W-A", "status": "pending"}
+    reviewing = dict(pending, status="reviewing", proof_text="4200001")
+    rows = iter([pending, reviewing])
+    monkeypatch.setattr(handler.billing_orders, "get_order", lambda conn, oid: next(rows))
+    monkeypatch.setattr(handler.billing_orders, "submit_proof", lambda *a: 1)
+    monkeypatch.setattr(handler, "audit", lambda *a, **k: None)
+    monkeypatch.setattr(handler.billing_orders, "serialize", lambda row: row)
+
+    result = handler.submit_billing_proof(None, "u-dual-admin", {
+        "orderId": "o1", "proofText": "4200001", "workspaceId": "W-B",
+    })
+    assert checked == ["W-A"]
+    assert result["order"]["status"] == "reviewing"
+
+
+def test_review_rejects_non_reviewing_order(monkeypatch):
+    monkeypatch.setattr(handler, "require_platform_admin", lambda uid: None)
+    monkeypatch.setattr(handler.billing_orders, "get_order",
+                        lambda conn, oid: {"id": oid, "workspace_id": "W1",
+                                           "status": "pending"})
+    with pytest.raises(BusinessError, match="不在待审核状态"):
+        handler.review_billing_order(None, "admin", {
+            "orderId": "o1", "approve": True,
+        })
+
+
+def test_review_requires_platform_admin(monkeypatch):
+    def deny(uid):
+        raise BusinessError("仅平台管理员可审核")
+
+    monkeypatch.setattr(handler, "require_platform_admin", deny)
+    monkeypatch.setattr(handler.billing_orders, "get_order",
+                        lambda *a: pytest.fail("权限拒绝前不应读取或修改订单"))
+    with pytest.raises(BusinessError, match="平台管理员"):
+        handler.review_billing_order(None, "workspace-owner", {
+            "orderId": "o1", "approve": True,
+        })

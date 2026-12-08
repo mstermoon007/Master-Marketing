@@ -171,21 +171,22 @@ function syncForm(value: WorkspaceBilling) {
 }
 
 async function load() {
-  if (!ws.currentWorkspaceId) return
+  const workspaceId = ws.currentWorkspaceId
+  if (!workspaceId) return
   loading.value = true
   try {
-    const data = await callApi<BillingResponse>('getWorkspaceBilling', {
-      workspaceId: ws.currentWorkspaceId,
-    })
+    const data = await callApi<BillingResponse>('getWorkspaceBilling', { workspaceId })
+    if (workspaceId !== ws.currentWorkspaceId) return
     billing.value = data.billing
     plans.value = data.plans
     platformAdmin.value = Boolean(data.platformAdmin)
     payment.value = data.payment || null
     syncForm(data.billing)
   } catch (e: any) {
+    if (workspaceId !== ws.currentWorkspaceId) return
     ElMessage.error(e?.message || '套餐信息加载失败')
   } finally {
-    loading.value = false
+    if (workspaceId === ws.currentWorkspaceId) loading.value = false
   }
 }
 
@@ -363,21 +364,24 @@ const orderAmount = computed(() => {
 })
 
 async function loadOrders() {
-  if (!ws.currentWorkspaceId) return
+  const workspaceId = ws.currentWorkspaceId
+  if (!workspaceId) return
   orderLoading.value = true
   try {
     const data = await callApi<BillingOrderPage>('listBillingOrders', {
-      workspaceId: ws.currentWorkspaceId,
+      workspaceId,
       status: orderStatusFilter.value,
       page: orderPage.value - 1,
       pageSize: orderPageSize.value,
     })
+    if (workspaceId !== ws.currentWorkspaceId) return
     orderRows.value = data.items
     orderTotal.value = data.total
   } catch (e: any) {
+    if (workspaceId !== ws.currentWorkspaceId) return
     ElMessage.error(e?.message || '订单加载失败')
   } finally {
-    orderLoading.value = false
+    if (workspaceId === ws.currentWorkspaceId) orderLoading.value = false
   }
 }
 
@@ -389,7 +393,8 @@ function openCreateOrder() {
 }
 
 async function createOrder() {
-  if (!ws.currentWorkspaceId) return
+  const workspaceId = ws.currentWorkspaceId
+  if (!workspaceId) return
   if (!orderForm.planCode) {
     ElMessage.warning('请选择套餐')
     return
@@ -397,18 +402,20 @@ async function createOrder() {
   orderSaving.value = true
   try {
     const data = await callApi<BillingOrderCreateResponse>('createBillingOrder', {
-      workspaceId: ws.currentWorkspaceId,
+      workspaceId,
       planCode: orderForm.planCode,
       months: orderForm.months,
     })
+    if (workspaceId !== ws.currentWorkspaceId || data.order.workspaceId !== workspaceId) return
     orderDialog.value = false
     payment.value = data.payment
     openPay(data.order)
     await loadOrders()
   } catch (e: any) {
+    if (workspaceId !== ws.currentWorkspaceId) return
     ElMessage.error(e?.message || '订单创建失败')
   } finally {
-    orderSaving.value = false
+    if (workspaceId === ws.currentWorkspaceId) orderSaving.value = false
   }
 }
 
@@ -420,7 +427,18 @@ function openPay(row: BillingOrderRow) {
 }
 
 async function submitProof() {
-  if (!payOrder.value) return
+  const currentOrder = payOrder.value
+  const workspaceId = ws.currentWorkspaceId
+  if (!currentOrder) return
+  if (!workspaceId || currentOrder.workspaceId !== workspaceId) {
+    payDialog.value = false
+    payOrder.value = null
+    proofForm.text = ''
+    proofForm.note = ''
+    ElMessage.warning('订单所属空间已变化，请重新打开支付弹窗')
+    if (workspaceId) await loadOrders()
+    return
+  }
   if (!proofForm.text.trim()) {
     ElMessage.warning('请填写微信交易单号')
     return
@@ -428,18 +446,20 @@ async function submitProof() {
   proofSaving.value = true
   try {
     const data = await callApi<{ order: BillingOrderRow }>('submitBillingProof', {
-      orderId: payOrder.value.id,
+      orderId: currentOrder.id,
       proofText: proofForm.text.trim(),
       proofNote: proofForm.note.trim(),
     })
+    if (workspaceId !== ws.currentWorkspaceId) return
     payOrder.value = data.order
     payDialog.value = false
     ElMessage.success('凭证已提交，等待平台审核')
     await loadOrders()
   } catch (e: any) {
+    if (workspaceId !== ws.currentWorkspaceId) return
     ElMessage.error(e?.message || '凭证提交失败')
   } finally {
-    proofSaving.value = false
+    if (workspaceId === ws.currentWorkspaceId) proofSaving.value = false
   }
 }
 
@@ -544,7 +564,18 @@ onMounted(async () => {
 })
 
 watch(() => ws.currentWorkspaceId, () => {
+  orderRows.value = []
+  orderTotal.value = 0
+  orderPage.value = 1
+  orderDialog.value = false
+  orderSaving.value = false
+  payDialog.value = false
+  payOrder.value = null
+  proofSaving.value = false
+  proofForm.text = ''
+  proofForm.note = ''
   load()
+  if (activeTab.value === 'orders') loadOrders()
 })
 </script>
 
