@@ -75,6 +75,23 @@ def workspaces_of_user(conn, uid: str) -> List[dict]:
     return db.rows_to_dicts(rows, "workspaces")
 
 
+def has_any_workspace_admin(conn, uid: str) -> bool:
+    """用户是否为任一空间所有者或 active 空间 owner/admin。"""
+    if not uid:
+        return False
+    row = db.one(
+        conn,
+        "SELECT w.id FROM `workspaces` w "
+        "WHERE w.owner_uid = %s "
+        "OR EXISTS (SELECT 1 FROM `workspace_members` wm "
+        "WHERE wm.workspace_id = w.id AND wm.user_id = %s "
+        "AND wm.status = 'active' AND wm.role IN ('owner', 'admin')) "
+        "LIMIT 1",
+        (uid, uid),
+    )
+    return row is not None
+
+
 # ---------------------------------------------------------------------------
 # 团队
 # ---------------------------------------------------------------------------

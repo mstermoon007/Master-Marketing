@@ -1,17 +1,16 @@
 """首页 Banner 管理（P12）。
 
 - 固定 3 个位置，管理端按 slot 幂等保存；
-- 权限：至少管理一个工作空间（团队 owner/manager 或空间 owner/admin），
-  与 Web 扫码登录的准入边界一致；
+- 权限：任一工作空间 owner/admin（含空间所有者）；团队 owner/manager
+  不能仅凭团队角色管理全局 Banner；
 - `trackBannerEvent` 不校验身份，供小程序匿名上报曝光/点击，失败静默。
 """
 import re
 from datetime import date as date_cls
 from datetime import timedelta
 
-from ..services import expected, home_banners
+from ..services import expected, home_banners, org
 from .common import BusinessError, audit, require_date
-from .web import managed_workspaces
 
 _ISO_RE = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,3})?Z$")
 _PAGE_RE = re.compile(r"^/pages/[A-Za-z0-9_\-/]+$")
@@ -21,8 +20,8 @@ _MAX_STATS_DAYS = 366
 
 
 def _require_banner_admin(conn, uid):
-    if not managed_workspaces(conn, uid):
-        raise BusinessError("仅团队创建人及以上权限人员可管理首页 Banner")
+    if not org.has_any_workspace_admin(conn, uid):
+        raise BusinessError("仅工作空间 owner/admin 可管理首页 Banner")
 
 
 def _text(value, field, max_len, required=False):

@@ -238,9 +238,9 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | Web | `confirmWebLogin` | `store.confirmWebLogin(ticket)` | 小程序确认扫码登录；空间 owner/admin 或团队 owner/manager，票据一次性 | 小程序 token + 管理权限 |
 | Web | `getWorkspaceOverview` | `callApi('getWorkspaceOverview', {workspaceId})` | 工作台汇总：今日应提交/已提交/提交率、未提交、活跃任务、7 天趋势、近 7 天异常 | 团队 owner/manager 或空间 owner/admin |
 | Web | `listAuditLogs` | `callApi('listAuditLogs', {...})` | 审计分页；`workspace_id` 强制过滤，`LIMIT/OFFSET` 参数化 | 团队 owner/manager 或空间 owner/admin |
-| Banner | `listHomeBanners` | `callApi('listHomeBanners')` | 管理端读取固定 3 个位置（含下线），不含 `created_by` | 至少管理一个工作空间 |
-| Banner | `saveHomeBanner` | `callApi('saveHomeBanner', {...})` | 按 slot 幂等保存；校验 HTTPS 图片、跳转类型、定时窗口并写审计 | 至少管理一个工作空间 |
-| Banner | `getBannerStats` | `callApi('getBannerStats', {from,to,bannerId?})` | 按日返回曝光/点击/点击率与分 Banner 汇总；区间 ≤366 天 | 至少管理一个工作空间 |
+| Banner | `listHomeBanners` | `callApi('listHomeBanners')` | 管理端读取固定 3 个位置（含下线），不含 `created_by` | 任一工作空间 owner/admin（含空间所有者） |
+| Banner | `saveHomeBanner` | `callApi('saveHomeBanner', {...})` | 按 slot 幂等保存；校验 HTTPS 图片、跳转类型、定时窗口并写审计 | 任一工作空间 owner/admin（含空间所有者） |
+| Banner | `getBannerStats` | `callApi('getBannerStats', {from,to,bannerId?})` | 按日返回曝光/点击/点击率与分 Banner 汇总；区间 ≤366 天 | 任一工作空间 owner/admin（含空间所有者） |
 | Banner | `trackBannerEvent` | 小程序 `banners.trackImpressions/trackClick` | 曝光/点击匿名上报；非法参数与不存在的 Banner 静默丢弃 | 无需登录（公开端点） |
 | 套餐 | `getWorkspaceBilling` | `callApi('getWorkspaceBilling', {workspaceId})` | 当前套餐、订阅状态、席位用量、权益与可选套餐列表 | 空间 owner/admin 或团队 owner/manager |
 | 套餐 | `saveWorkspaceBilling` | `callApi('saveWorkspaceBilling', {...})` | 手动分配套餐、状态、席位覆盖、到期/试用时间与备注；写审计 | 空间 owner/admin |

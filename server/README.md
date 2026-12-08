@@ -221,7 +221,7 @@ npm run build                   # 产物在 web/dist/
 - Web 令牌 `aud=web`、默认 12 小时；小程序令牌 `aud=mini`、30 天，二者互不通用。
 - Web 令牌只能调用 `handlers.WEB_ACTIONS` 白名单；`saveEntry` / `getMyEntry` / `listMyEntries` / `confirmWebLogin` 一律拒绝。
 - 每个 Web 请求仍按数据库实时校验管理权限，不信任令牌内嵌的空间列表。
-- 「首页 Banner」页的读写同样实时校验「至少管理一个工作空间」，Banner 为全局配置，不属于单个空间。
+- 「首页 Banner」页的读写实时校验「任一工作空间 owner/admin（含空间所有者）」；团队 owner/manager 无对应空间管理身份时不可管理全局 Banner，此收敛不改变 Web 扫码登录准入。
 - `access_token` 由 `services/wechat.py` 内存缓存，提前 300 秒刷新；微信原始错误码不下发客户端。
 
 ## 小程序端必须同步配置

@@ -52,6 +52,32 @@ def _patch_access(monkeypatch, *, team=None, member=None, ws_role=None,
     monkeypatch.setattr(common, "find_member_by_uid", lambda conn, uid, tid=None: member)
 
 
+# ---------------------------------------------------------------- 空间管理身份查询
+
+@pytest.mark.parametrize("rows,expected", [([], False), ([{"id": "W1"}], True)])
+def test_has_any_workspace_admin_only_uses_direct_workspace_roles(monkeypatch, rows, expected):
+    captured = {}
+
+    def fake_query(conn, sql, args=None):
+        captured["sql"] = sql
+        captured["args"] = args
+        return rows
+
+    monkeypatch.setattr(org.db, "query", fake_query)
+    assert org.has_any_workspace_admin(None, "openid-admin") is expected
+    assert captured["args"] == ("openid-admin", "openid-admin")
+    assert "w.owner_uid = %s" in captured["sql"]
+    assert "wm.status = 'active'" in captured["sql"]
+    assert "wm.role IN ('owner', 'admin')" in captured["sql"]
+    assert "`teams`" not in captured["sql"]
+    assert "`members`" not in captured["sql"]
+
+
+def test_has_any_workspace_admin_rejects_blank_uid_without_query(monkeypatch):
+    monkeypatch.setattr(org.db, "one", lambda *a: pytest.fail("空 uid 不应查库"))
+    assert org.has_any_workspace_admin(None, "") is False
+
+
 # ---------------------------------------------------------------- 1. 跨空间拒绝
 
 def test_cross_workspace_read_and_write_denied(monkeypatch):

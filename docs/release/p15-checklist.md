@@ -34,14 +34,14 @@
 
 ## 2. Banner 权限
 
-- [ ] 修复前保留团队 manager 可管理 Banner 的失败反例。
-- [ ] 空间 owner 可读取、保存 Banner 并查询统计。
-- [ ] 空间 admin 可读取、保存 Banner 并查询统计。
-- [ ] `workspaces.owner_uid` 对应用户可管理 Banner。
-- [ ] 团队 owner/manager 但非空间 owner/admin 时被拒绝。
-- [ ] 停用空间成员被拒绝。
-- [ ] 无任何空间管理身份时被拒绝。
-- [ ] Web 登录和其他页面原有准入行为不变。
+- [x] 修复前保留团队 manager 可管理 Banner 的失败反例。
+- [x] 空间 owner 可读取、保存 Banner 并查询统计。
+- [x] 空间 admin 可读取、保存 Banner 并查询统计。
+- [x] `workspaces.owner_uid` 对应用户可管理 Banner。
+- [x] 团队 owner/manager 但非空间 owner/admin 时被拒绝。
+- [x] 停用空间成员被拒绝。
+- [x] 无任何空间管理身份时被拒绝。
+- [x] Web 登录和其他页面原有准入行为不变。
 
 ## 3. 小程序与 Banner 跳转
 

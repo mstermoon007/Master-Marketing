@@ -4,15 +4,14 @@ from fastapi.testclient import TestClient
 
 from app import main
 from app.handlers import BusinessError, banners
-from app.services import home_banners
+from app.services import home_banners, org
 
 client = TestClient(main.app)
 
 
 @pytest.fixture(autouse=True)
 def _admin(monkeypatch):
-    monkeypatch.setattr(
-        banners, "managed_workspaces", lambda conn, uid: [{"id": "W1"}])
+    monkeypatch.setattr(org, "has_any_workspace_admin", lambda conn, uid: True)
     monkeypatch.setattr(banners, "audit", lambda *a, **k: None)
 
 
@@ -36,12 +35,23 @@ def _payload(**overrides):
 
 # ---------------------------------------------------------------- 权限
 
-def test_banner_admin_requires_managed_workspace(monkeypatch):
-    monkeypatch.setattr(banners, "managed_workspaces", lambda conn, uid: [])
-    with pytest.raises(BusinessError, match="创建人"):
+def test_banner_admin_requires_workspace_admin(monkeypatch):
+    monkeypatch.setattr(org, "has_any_workspace_admin", lambda conn, uid: False)
+    with pytest.raises(BusinessError, match="工作空间 owner/admin"):
         banners.list_home_banners(None, "openid-member", {})
-    with pytest.raises(BusinessError, match="创建人"):
+    with pytest.raises(BusinessError, match="工作空间 owner/admin"):
         banners.save_home_banner(None, "openid-member", _payload())
+    with pytest.raises(BusinessError, match="工作空间 owner/admin"):
+        banners.get_banner_stats(None, "openid-member", {})
+
+
+def test_banner_admin_rejects_team_manager(monkeypatch):
+    """只有团队管理身份时，不得写入全局 Banner。"""
+    monkeypatch.setattr(org, "has_any_workspace_admin", lambda conn, uid: False)
+    monkeypatch.setattr(home_banners, "save_banner",
+                        lambda *a: pytest.fail("团队 manager 不应保存全局 Banner"))
+    with pytest.raises(BusinessError, match="工作空间 owner/admin"):
+        banners.save_home_banner(None, "openid-team-manager", _payload())
 
 
 def test_list_returns_admin_view(monkeypatch):
