@@ -10,12 +10,14 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from .. import db
+from . import expected, notify
 
 DEFAULT_PLAN_CODE = "free"
+EXPIRY_REMIND_DAYS = 7
 
 PLAN_STATUSES = ("active", "inactive")
 SUB_STATUSES = ("active", "trial", "expired", "suspended")
-SUB_SOURCES = ("offline", "manual", "trial")
+SUB_SOURCES = ("offline", "manual", "trial", "wechat_personal")
 
 # 权益编码：套餐 features 数组里的取值，供后续按能力放行
 FEATURE_CODES = (
@@ -86,6 +88,35 @@ def plan_features(plan: Optional[dict]) -> list:
     return list(features) if isinstance(features, list) else []
 
 
+def subscription_deadline(sub: Optional[dict]):
+    """订阅的实际截止时间：试用看 trial_ends_at，其余看 expires_at。"""
+    if not sub:
+        return None
+    if str(sub.get("status") or "") == "trial":
+        return sub.get("trial_ends_at") or sub.get("expires_at")
+    return sub.get("expires_at")
+
+
+def deadline_day(sub: Optional[dict]) -> Optional[str]:
+    """把截止时间换算成东八区业务日期，便于做「还剩几天」与提醒去重。"""
+    moment = _parse_iso(subscription_deadline(sub))
+    if not moment:
+        return None
+    return moment.astimezone(expected.SHANGHAI).strftime("%Y-%m-%d")
+
+
+def days_left(sub: Optional[dict], today: Optional[str] = None) -> Optional[int]:
+    day = deadline_day(sub)
+    if not day:
+        return None
+    base = today or expected.local_today()
+    try:
+        return (datetime.strptime(day, "%Y-%m-%d")
+                - datetime.strptime(base, "%Y-%m-%d")).days
+    except ValueError:
+        return None
+
+
 def seats_used(conn, workspace_id: str) -> int:
     """空间内活跃成员去重后的席位数（一人多团队只算一次）。"""
     row = db.one(
@@ -150,6 +181,11 @@ def workspace_billing(conn, workspace_id: str) -> dict:
     limit = effective_seat_limit(sub, plan)
     used = seats_used(conn, workspace_id)
     features = plan_features(plan)
+    remain_days = days_left(sub)
+    expiring_soon = bool(
+        status in ("active", "trial") and remain_days is not None
+        and 0 <= remain_days <= EXPIRY_REMIND_DAYS
+    )
     return {
         "workspaceId": workspace_id,
         "plan": {
@@ -176,7 +212,86 @@ def workspace_billing(conn, workspace_id: str) -> dict:
         "seatRemaining": None if limit is None else max(limit - used, 0),
         "features": features,
         "expired": status == "expired",
+        "expiresInDays": remain_days,
+        "expiringSoon": expiring_soon,
     }
+
+
+def manager_uids(conn, workspace_id: str) -> list:
+    """到期提醒收件人：空间 owner_uid + 状态正常的 owner/admin 空间成员。"""
+    workspace = db.get_doc(conn, "workspaces", workspace_id)
+    rows = db.query(
+        conn,
+        "SELECT `user_id` FROM `workspace_members` "
+        "WHERE `workspace_id` = %s AND `status` = 'active' "
+        "AND `role` IN ('owner', 'admin')",
+        (workspace_id,),
+    )
+    uids = [workspace.get("owner_uid")] if workspace else []
+    uids.extend(row.get("user_id") for row in rows)
+    out = []
+    for uid in uids:
+        if uid and uid not in out:
+            out.append(uid)
+    return out
+
+
+def list_expiring(conn, days: int = EXPIRY_REMIND_DAYS,
+                  today: Optional[str] = None) -> list:
+    """返回未来 N 天内到期（含当天）且仍生效的订阅。"""
+    base = today or expected.local_today()
+    rows = db.query(
+        conn,
+        "SELECT s.*, w.name AS workspace_name, w.workspace_code "
+        "FROM `workspace_subscriptions` s "
+        "JOIN `workspaces` w ON w.id = s.workspace_id "
+        "ORDER BY s.workspace_id ASC",
+    )
+    out = []
+    for row in rows:
+        status = resolve_status(row)
+        if status not in ("active", "trial"):
+            continue
+        remain = days_left(row, base)
+        if remain is None or remain < 0 or remain > days:
+            continue
+        day = deadline_day(row)
+        out.append({
+            "workspaceId": row.get("workspace_id"),
+            "workspaceCode": row.get("workspace_code"),
+            "workspaceName": row.get("workspace_name"),
+            "planCode": row.get("plan_code"),
+            "status": status,
+            "expiresAt": subscription_deadline(row),
+            "deadlineDay": day,
+            "daysLeft": remain,
+        })
+    return out
+
+
+def run_expiry_reminders(conn, today: Optional[str] = None,
+                         days: int = EXPIRY_REMIND_DAYS) -> dict:
+    """每日本调度：对 N 天内到期的空间，给 owner/admin 发套餐到期提醒。
+
+    去重键为 (user, subscription_expiry, workspace, 截止日期)：
+    即使调度当天失败、次日重跑，同一截止日只会成功入队一次。
+    """
+    summary = {"checked": 0, "sent": 0, "skipped": 0,
+               "duplicate": 0, "failed": 0}
+    for item in list_expiring(conn, days, today):
+        summary["checked"] += 1
+        period_key = "sub_" + str(item.get("deadlineDay") or "")
+        for uid in manager_uids(conn, item["workspaceId"]):
+            result = notify.notify_user(
+                conn, uid, notify.SUBSCRIPTION_EXPIRY, period_key,
+                item.get("workspaceName") or "", "套餐即将到期",
+                item.get("deadlineDay") or "", count=item.get("daysLeft"),
+                workspace_id=item["workspaceId"],
+            )
+            status = result.get("status")
+            if status in summary:
+                summary[status] += 1
+    return summary
 
 
 def save_subscription(conn, workspace_id: str, values: dict, actor: Optional[str]) -> Optional[dict]:

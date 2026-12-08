@@ -304,7 +304,7 @@ CREATE TABLE IF NOT EXISTS `web_login_tickets` (
   KEY `idx_web_ticket_status` (`status`, `expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- 订阅设置（P6）：用户在某空间内对四类通知的开关（授权结果由小程序显式上报）
+-- 订阅设置（P6）：用户在某空间内对五类通知的开关（授权结果由小程序显式上报）
 CREATE TABLE IF NOT EXISTS `notification_settings` (
   `id`           CHAR(24)     NOT NULL,
   `workspace_id` CHAR(24)     NOT NULL DEFAULT '' COMMENT '所属工作空间；空串兼容未归属旧数据',
@@ -460,4 +460,34 @@ CREATE TABLE IF NOT EXISTS `workspace_subscriptions` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_ws_subscription` (`workspace_id`),
   KEY `idx_ws_subscription_plan` (`plan_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 套餐订单（P15）：个人微信收款码 + 人工审核开通，无商户号不接官方回调
+CREATE TABLE IF NOT EXISTS `billing_orders` (
+  `id`           CHAR(24)      NOT NULL,
+  `order_no`     VARCHAR(32)   NOT NULL COMMENT '对外订单号，唯一',
+  `workspace_id` CHAR(24)      NOT NULL,
+  `plan_code`    VARCHAR(32)   NOT NULL,
+  `plan_name`    VARCHAR(64)   NOT NULL,
+  `months`       INT           NOT NULL COMMENT '购买月数：1/3/6/12',
+  `amount`       DECIMAL(10,2) NOT NULL COMMENT '应付金额（元）',
+  `status`       VARCHAR(16)   NOT NULL DEFAULT 'pending'
+                 COMMENT 'pending|reviewing|approved|rejected|expired',
+  `channel`      VARCHAR(24)   NOT NULL DEFAULT 'wechat_personal'
+                 COMMENT '支付渠道，当前仅个人微信收款码',
+  `proof_text`   VARCHAR(128)  NULL COMMENT '用户提交的微信交易单号',
+  `proof_note`   VARCHAR(255)  NULL COMMENT '用户补充说明',
+  `submitted_at` VARCHAR(32)   NULL COMMENT '提交支付凭证时间',
+  `reviewed_by`  VARCHAR(128)  NULL COMMENT '审核人 openid',
+  `reviewed_at`  VARCHAR(32)   NULL COMMENT '审核时间',
+  `review_note`  VARCHAR(255)  NULL COMMENT '审核备注',
+  `created_by`   VARCHAR(128)  NOT NULL,
+  `created_at`   VARCHAR(32)   NOT NULL,
+  `updated_at`   VARCHAR(32)   NOT NULL,
+  `expires_at`   VARCHAR(32)   NULL COMMENT '待支付超时时间；超时后自动关闭',
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_billing_order_no` (`order_no`),
+  KEY `idx_billing_order_ws` (`workspace_id`, `created_at`),
+  KEY `idx_billing_order_status` (`status`, `created_at`),
+  KEY `idx_billing_order_expire` (`status`, `expires_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

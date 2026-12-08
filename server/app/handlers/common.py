@@ -10,7 +10,7 @@ import secrets
 from datetime import date as date_type
 from typing import Optional
 
-from .. import db
+from .. import config, db
 from ..services import org
 
 
@@ -133,6 +133,16 @@ def audit(conn, uid: str, team_id: Optional[str], action: str,
 def gen_team_code() -> str:
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     return "T" + "".join(secrets.choice(alphabet) for _ in range(6))
+
+
+def is_platform_admin(uid: Optional[str]) -> bool:
+    """平台管理员白名单：由 PLATFORM_ADMIN_UIDS 环境变量维护。"""
+    return bool(uid and uid in config.PLATFORM_ADMIN_UIDS)
+
+
+def require_platform_admin(uid: Optional[str]) -> None:
+    if not is_platform_admin(uid):
+        raise BusinessError("仅平台管理员可管理套餐目录与订阅总览")
 
 
 def require_date(value, field: str = "日期") -> str:

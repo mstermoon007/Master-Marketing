@@ -11,14 +11,14 @@
 | 文档 | 内容 |
 |---|---|
 | `README.md`（本文） | 项目总览、技术栈、快速开始、文档导航 |
-| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | **开发文档**：架构、接口契约、64 个 action、数据表、Web 扫码登录、消息通知与调度、安全约定、回归清单、**§16 真机联调清单** |
+| [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) | **开发文档**：架构、接口契约、71 个 action、数据表、Web 扫码登录、消息通知与调度、安全约定、回归清单、**§16 真机联调清单** |
 | [`server/README.md`](server/README.md) | 服务端部署与运维（环境变量、建表、进程、域名、Web 后台） |
-| [`server/sql/schema.sql`](server/sql/schema.sql) | MySQL 8 建表脚本（25 张表 + 唯一索引，含 P10 日志归档表、P11 Banner 表、P12 Banner 统计表与 P13 套餐/订阅表） |
+| [`server/sql/schema.sql`](server/sql/schema.sql) | MySQL 8 建表脚本（26 张表 + 唯一索引，含 P10 日志归档表、P11 Banner 表、P12 Banner 统计表、P13 套餐/订阅表与 P15 订单表） |
 | `CODEBUDDY.md` | **项目开发约定**（IDE 自动加载）：自有服务端架构与强制约束，**保留项，勿删** |
 | `server/tests/` | 契约、鉴权与业务流程单元测试 |
 | `server/finish.sh` | 8 项验证（不修改源码，仅生成工具缓存；不删除任何文件） |
 
-> 口径以 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) §0 为准：产品阶段用 P0–P13，工程质量轮次用 G0–G2，二者不混用。
+> 口径以 [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) §0 为准：产品阶段用 P0–P15，工程质量轮次用 G0–G2，二者不混用。
 
 ## 架构
 
@@ -31,7 +31,7 @@
    │  POST /auth/login          wx.login code → code2session → 签发小程序 JWT
    │  POST /auth/web/ticket     管理后台扫码票据 + 小程序码
    │  POST /auth/web/ticket/status  轮询 → 一次性签发 aud=web JWT
-   │  POST /api                 64 个 action 统一分发，按 aud 做白名单
+   │  POST /api                 71 个 action 统一分发，按 aud 做白名单
    │  POST /api/export/entries  团队日报明细 Excel 导出
    │  POST /api/export/report   团队周期/个人统计/排行/横向对比报表导出
    │  GET  /marketing/home-banners  首页 3 图 Banner（公开只读）
@@ -93,7 +93,7 @@ bash server/finish.sh
 
 1. `server/.env` 配好 `DB_*` / `WX_APPID` / `WX_SECRET` / `JWT_SECRET`（密钥只在服务端）。
 2. `utils/config.js` 的 `RELEASE_BASE` 换成自己的 HTTPS 已备案域名（`DEV_BASE` 仅开发期使用，不参与发布）；微信公众平台 → 开发管理 → 服务器域名 → 添加 **request 合法域名**。
-3. 全新安装执行 `python -m app.init_db`（25 张表）；存量库按顺序执行 `server/sql/migrate_p2_report_tasks.sql` → `server/sql/migrate_p3_analysis.sql` → `server/sql/migrate_p4_workspaces.sql` → `server/sql/migrate_p5_web_tickets.sql` → `server/sql/migrate_p6_notifications.sql` → `server/sql/migrate_p6_heartbeat.sql` → `server/sql/migrate_p7_notify_scope.sql` → `server/sql/migrate_p8_analysis_workspace.sql` → `server/sql/migrate_p9_analysis_comparisons.sql` → `server/sql/migrate_p10_log_archive.sql` → `server/sql/migrate_p11_home_banners.sql` → `server/sql/migrate_p12_banner_stats.sql` → `server/sql/migrate_p13_billing.sql`（幂等，脚本末尾自带自检）。P4 回滚脚本 `migrate_p4_rollback.sql` 有损，执行前先备份；P5/P6 回滚只删本轮新增表；P7 回滚会重建更严格的旧唯一键，重复通知存在时会失败；P8 回滚只删分析任务的空间列，但会丢失历史归属快照；P9 回滚只删横向对比表；P10 回滚只删两张归档表，主表数据不受影响；P11 回滚只删首页 Banner 表，主业务数据不受影响；P12 回滚只删 Banner 统计表，Banner 配置不受影响；P13 回滚只删套餐与订阅表，空间与业务数据不受影响。用 Nginx 终止 TLS，gunicorn/systemd 托管进程；调度由独立 `scheduler` 容器运行。
+3. 全新安装执行 `python -m app.init_db`（26 张表）；存量库按顺序执行 `server/sql/migrate_p2_report_tasks.sql` → `server/sql/migrate_p3_analysis.sql` → `server/sql/migrate_p4_workspaces.sql` → `server/sql/migrate_p5_web_tickets.sql` → `server/sql/migrate_p6_notifications.sql` → `server/sql/migrate_p6_heartbeat.sql` → `server/sql/migrate_p7_notify_scope.sql` → `server/sql/migrate_p8_analysis_workspace.sql` → `server/sql/migrate_p9_analysis_comparisons.sql` → `server/sql/migrate_p10_log_archive.sql` → `server/sql/migrate_p11_home_banners.sql` → `server/sql/migrate_p12_banner_stats.sql` → `server/sql/migrate_p13_billing.sql` → `server/sql/migrate_p15_billing_orders.sql`（幂等，脚本末尾自带自检）。P4 回滚脚本 `migrate_p4_rollback.sql` 有损，执行前先备份；P5/P6 回滚只删本轮新增表；P7 回滚会重建更严格的旧唯一键，重复通知存在时会失败；P8 回滚只删分析任务的空间列，但会丢失历史归属快照；P9 回滚只删横向对比表；P10 回滚只删两张归档表，主表数据不受影响；P11 回滚只删首页 Banner 表，主业务数据不受影响；P12 回滚只删 Banner 统计表，Banner 配置不受影响；P13 回滚只删套餐与订阅表，空间与业务数据不受影响；P15 回滚只删订单表，不回滚已开通的订阅。用 Nginx 终止 TLS，gunicorn/systemd 托管进程；调度由独立 `scheduler` 容器运行。
 4. Web 后台设置 `WEB_ORIGIN=https://api.modouyu.top` 与 `VITE_API_BASE=https://api.modouyu.top`（同源时可留空），构建 `web/dist` 后部署到 `/var/www/jinribao-admin`，由 `api.modouyu.top` 的 `location /` 做 SPA 回退；小程序需包含 `pages/login-confirm/login-confirm`。
 5. 真机预览与上线必须完成第 2 步；IP / localhost 在真机不可用。
 6. `bash server/finish.sh` 的 8 项验证全绿，并按 [`docs/DEVELOPMENT.md` §16](docs/DEVELOPMENT.md) 的真机联调清单逐项走通。

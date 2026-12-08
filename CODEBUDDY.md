@@ -20,7 +20,7 @@ inclusion: always
 ## 强制约束
 
 1. **禁止**新增或引用任何云开发能力：`wx.cloud.*`、`wx-server-sdk`、云函数、云数据库、云托管、CloudBase CLI / MCP / Skill。
-2. `utils/store.js` 的 64 个 action 与 `server/app/handlers/` 的 `HANDLERS` 必须成对注册；新增 action 同步更新 `server/tests/test_contract.py`。
+2. `utils/store.js` 的 71 个 action 与 `server/app/handlers/` 的 `HANDLERS` 必须成对注册；新增 action 同步更新 `server/tests/test_contract.py`。
 3. 权限校验一律在服务端（`require_member` / `require_manager`），前端只负责隐藏入口。
 4. `saveEntry` 必须按模板 `fields` 在服务端复核；`entry_date` 受 31 天回溯窗口约束，不接受未来日期。
 5. `daily_entries(team_id, user_id, entry_date)` 唯一键保障幂等 upsert；`normalize` 的 `_id → id` 映射与 UTC 时间格式不得变更。
@@ -32,7 +32,7 @@ inclusion: always
 
 ## 文档索引
 
-- `docs/DEVELOPMENT.md` — 完整开发文档（唯一事实源）：接口契约、64 个 action 权限表、数据表、登录鉴权、R1–R15 风险、部署与回归清单、阶段口径
+- `docs/DEVELOPMENT.md` — 完整开发文档（唯一事实源）：接口契约、71 个 action 权限表、数据表、登录鉴权、R1–R15 风险、部署与回归清单、阶段口径
 - `server/README.md` — 服务端部署运维专题
 - `README.md` — 项目总览与快速开始
 

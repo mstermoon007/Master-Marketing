@@ -1,10 +1,11 @@
 """消息通知服务（P6）：订阅设置、去重记录与微信订阅消息投递。
 
-四类通知：
+五类通知：
 - daily_remind   填报提醒（每日固定时间，预告未提交成员）
 - due_remind     截止提醒（任务截止前 N 分钟）
 - missing_remind 未提交提醒（当日截止后）
 - anomaly_alert  异常预警（分析发现 warning/critical 后通知管理者）
+- subscription_expiry 套餐到期提醒（到期前 7 天内通知空间 owner/admin，P14）
 
 边界：
 - 未配置模板 ID 时不调用微信，只落 status='skipped' 记录（先上线骨架）；
@@ -25,14 +26,17 @@ DAILY_REMIND = "daily_remind"
 DUE_REMIND = "due_remind"
 MISSING_REMIND = "missing_remind"
 ANOMALY_ALERT = "anomaly_alert"
+SUBSCRIPTION_EXPIRY = "subscription_expiry"
 
-NOTIFY_TYPES = (DAILY_REMIND, DUE_REMIND, MISSING_REMIND, ANOMALY_ALERT)
+NOTIFY_TYPES = (DAILY_REMIND, DUE_REMIND, MISSING_REMIND, ANOMALY_ALERT,
+                SUBSCRIPTION_EXPIRY)
 
 NOTIFY_TYPE_TEXT = {
     DAILY_REMIND: "填报提醒",
     DUE_REMIND: "截止提醒",
     MISSING_REMIND: "未提交提醒",
     ANOMALY_ALERT: "异常预警",
+    SUBSCRIPTION_EXPIRY: "套餐到期提醒",
 }
 
 NOTIFY_STATUS_TEXT = {
@@ -50,6 +54,7 @@ _TEMPLATE_ENV = {
     DUE_REMIND: "WX_TMPL_DUE_REMIND",
     MISSING_REMIND: "WX_TMPL_MISSING_REMIND",
     ANOMALY_ALERT: "WX_TMPL_ANOMALY_ALERT",
+    SUBSCRIPTION_EXPIRY: "WX_TMPL_SUBSCRIPTION_EXPIRY",
 }
 
 _PAGE = "pages/index/index"

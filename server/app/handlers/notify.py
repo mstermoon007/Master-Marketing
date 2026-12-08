@@ -1,7 +1,7 @@
 """消息通知与运行监控（P6）。
 
 action：
-- getNotificationSettings：当前用户在某空间内的四类订阅开关与模板配置状态；
+- getNotificationSettings：当前用户在某空间内的五类订阅开关与模板配置状态；
 - saveNotificationSettings：记录小程序订阅授权结果（只写本人，不接受客户端 user_id）；
 - listNotificationLogs：空间管理员查看通知投递记录（含 skipped/failed 原因）；
 - getRuntimeMonitor：工作台运行监控（分析成功率/耗时、通知投递汇总、调度器状态）。

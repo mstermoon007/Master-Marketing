@@ -3,7 +3,7 @@
 const store = require('./store')
 
 const CACHE_KEY = 'subscribe_templates'
-const ORDER = ['daily_remind', 'due_remind', 'missing_remind', 'anomaly_alert']
+const ORDER = ['daily_remind', 'due_remind', 'missing_remind', 'anomaly_alert', 'subscription_expiry']
 
 function loadTemplates() {
   try {

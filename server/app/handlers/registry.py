@@ -135,6 +135,14 @@ _ROWS = (
     # ---- 套餐与席位（P13）----
     ("getWorkspaceBilling", "billing", True, False, "读取空间套餐、席位用量与权益"),
     ("saveWorkspaceBilling", "billing", True, True, "手动分配空间套餐、席位与到期时间"),
+    ("listBillingPlans", "billing", True, False, "读取全局套餐目录与使用量"),
+    ("saveBillingPlan", "billing", True, True, "新增或修改全局套餐"),
+    ("listWorkspaceSubscriptions", "billing", True, False, "跨空间查看订阅与到期状态"),
+    # ---- 套餐订单（P15）----
+    ("listBillingOrders", "billing", True, False, "读取空间或平台订单列表"),
+    ("createBillingOrder", "billing", True, True, "创建套餐订单并返回收款信息"),
+    ("submitBillingProof", "billing", True, True, "提交订单微信交易单号"),
+    ("reviewBillingOrder", "billing", True, True, "平台管理员审核订单并开通或续期"),
     # ---- 通知与监控 ----
     ("getSubscribeTemplates", "notify", False, False, "读取已配置的订阅模板 ID"),
     ("getNotificationSettings", "notify", True, False, "读取本人订阅设置"),

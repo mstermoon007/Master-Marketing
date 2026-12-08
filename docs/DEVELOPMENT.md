@@ -39,7 +39,9 @@
 | P10 | 审计 / 通知日志归档与留存清理 | 代码已完成，生产迁移与调度容器重建待确认 |
 | P11 | 首页 3 图 Banner 配置 | 代码已完成，生产迁移待确认 |
 | P12 | Banner Web 管理与曝光/点击统计 | 代码已完成，生产迁移待确认 |
-| P13 | 套餐与席位基础设施（按空间订阅，线下签约/手动分配） | 代码已完成，生产迁移待确认 |
+| P13 | 套餐与席位基础设施（按空间订阅，线下签约/手动分配） | 已上线 |
+| P14 | 平台套餐管理与订阅到期提醒 | 代码已完成，生产迁移无需新增表 |
+| P15 | 套餐订单（个人微信收款码 + 人工审核开通） | 代码已完成，生产迁移待确认 |
 | G0 | 去重隔离与订阅授权 | 已交付 |
 | G1 | 工程护栏（action 元数据 / 模板单一来源 / DB 集成 / 租户字段） | 已交付 |
 | G2 | 质量加固（静态检查 / 前端测试 / 安全 / 细节治理 / 启动竞态） | 已交付 |
@@ -116,7 +118,7 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | `styles/` | 视觉设计系统：`tokens.wxss` 主题变量、`global/` 基础样式、`components/` 共享组件样式 | 页面展示颜色、阴影、圆角优先落 token；禁止在 JS 保存展示颜色 |
 | `pages/` | 17 个页面：index（功能介绍）/ auth（登录注册）/ report（填报）/ records / profile / notification-settings（通知设置）/ stats（我的统计）/ team + login-confirm + admin 下 8 页（含 tasks） | 只做 UI 与交互 |
 | `components/dynamic-form/` | 动态表单组件（按模板 fields 渲染） | 字段契约见 §6 |
-| `utils/store.js` | 按需封装业务 action + `getActiveTemplate` / `getEffectiveTemplates` / `inScope` + `listTeamEntries` 自动翻页 | 服务端 64 个 action 签名冻结 |
+| `utils/store.js` | 按需封装业务 action + `getActiveTemplate` / `getEffectiveTemplates` / `inScope` + `listTeamEntries` 自动翻页 | 服务端 71 个 action 签名冻结 |
 | `utils/http.js` | `wx.request`、Bearer、401 拦截、token 存储（含内存兜底） | 传输层唯一入口 |
 | `utils/session.js` | 登录、上下文 `loadContext()`、团队/空间切换、退出、401 钩子 | 本地只存 token、openid 与当前 team_id |
 | `utils/config.js` | `RELEASE_BASE` / `DEV_BASE` / 超时 | 上线前必改 |
@@ -138,11 +140,11 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | `app/auth.py` | `code2session`、小程序/Web 双 aud JWT 签发/验签、`extract_claims` |
 | `app/config.py` | 环境变量集中读取 + 启动时密钥校验 |
 | `app/db.py` | 连接、24 位 hex 主键、JSON 列序列化、标识符白名单 |
-| `app/handlers/` | `common.py` + 14 个业务模块 + `registry.py`（64 个 action 元数据与派生白名单）+ `__init__.py` 门面（64 个 action + `WEB_ACTIONS` 白名单） |
+| `app/handlers/` | `common.py` + 14 个业务模块 + `registry.py`（71 个 action 元数据与派生白名单）+ `__init__.py` 门面（71 个 action + `WEB_ACTIONS` 白名单） |
 | `app/services/expected.py` | 应提交口径唯一实现（任务优先，无任务回退模板范围） |
 | `app/services/org.py` | 组织与权限唯一实现（空间/部门/有效角色/读写判定） |
 | `app/services/wechat.py` | access_token 内存缓存 + 无限制小程序码（P5）+ 订阅消息发送（P6） |
-| `app/services/notify.py` | 四类通知、订阅设置、`INSERT IGNORE` 去重与投递状态（P6） |
+| `app/services/notify.py` | 五类通知、订阅设置、`INSERT IGNORE` 去重与投递状态（P6 / P14） |
 | `app/services/scheduler.py` | 调度作业定义与 `parse_hm` / `with_conn` 公共工具（P6）；应用内启动入口 |
 | `app/services/retention.py` | P10 审计/通知日志归档与留存清理：超期写入归档表后批量删除主表，幂等可重跑 |
 | `app/scheduler_worker.py` | 独立调度进程入口 `python -m app.scheduler_worker`，阻塞式调度 + 优雅停止（P6）；compose scheduler 容器独立运行 |
@@ -150,9 +152,10 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | `app/services/report_export.py` | B3 报表导出：团队周期（汇总/每日/成员/字段/质量/异常）、个人统计、空间/部门排行、横向对比快照；口径复用 dataset/metrics/personal/compare |
 | `app/services/template_diff.py` | B4 模板版本 Diff 与字段字典（纯函数）：字段/元信息差异、跨模板冲突检测；权限与数据加载在 `handlers/templates.py` |
 | `app/services/billing.py` | P13 套餐与订阅单点实现：生效套餐、权益、席位用量（空间内活跃成员去重）与席位校验 |
+| `app/services/billing_orders.py` | P15 套餐订单：创建/提交凭证/审核开通/超时关闭；续期优先从原到期时间顺延 |
 | `app/init_db.py` | 按 `sql/schema.sql` 幂等建表 |
-| `sql/schema.sql` | 25 张表 DDL + 唯一索引；增量迁移见 `sql/migrate_p2_report_tasks.sql`、`migrate_p3_analysis.sql`、`migrate_p4_workspaces.sql`、`migrate_p5_web_tickets.sql`、`migrate_p6_notifications.sql`、`migrate_p6_heartbeat.sql`、`migrate_p7_notify_scope.sql`、`migrate_p8_analysis_workspace.sql`、`migrate_p9_analysis_comparisons.sql`、`migrate_p10_log_archive.sql`、`migrate_p11_home_banners.sql`、`migrate_p12_banner_stats.sql`、`migrate_p13_billing.sql` |
-| `tests/test_contract.py` / `test_baseline.py` / `test_org.py` / `test_web_auth.py` / `test_web_actions.py` / `test_notify.py` / `test_compare.py` / `test_stats.py` / `test_report_export.py` / `test_template_diff.py` / `test_billing.py` | action 对账、基线回归、P4 隔离、P5 扫码登录与导出、P6 通知去重与监控、B1 横向对比、B2 个人统计、B3 报表导出、B4 模板 Diff/字段字典、P13 套餐状态与席位校验 |
+| `sql/schema.sql` | 26 张表 DDL + 唯一索引；增量迁移见 `sql/migrate_p2_report_tasks.sql`、`migrate_p3_analysis.sql`、`migrate_p4_workspaces.sql`、`migrate_p5_web_tickets.sql`、`migrate_p6_notifications.sql`、`migrate_p6_heartbeat.sql`、`migrate_p7_notify_scope.sql`、`migrate_p8_analysis_workspace.sql`、`migrate_p9_analysis_comparisons.sql`、`migrate_p10_log_archive.sql`、`migrate_p11_home_banners.sql`、`migrate_p12_banner_stats.sql`、`migrate_p13_billing.sql`、`migrate_p15_billing_orders.sql` |
+| `tests/test_contract.py` / `test_baseline.py` / `test_org.py` / `test_web_auth.py` / `test_web_actions.py` / `test_notify.py` / `test_compare.py` / `test_stats.py` / `test_report_export.py` / `test_template_diff.py` / `test_billing.py` / `test_billing_orders.py` | action 对账、基线回归、P4 隔离、P5 扫码登录与导出、P6 通知去重与监控、B1 横向对比、B2 个人统计、B3 报表导出、B4 模板 Diff/字段字典、P13 套餐状态与席位校验、P15 订单金额/状态/续期 |
 | `.env.example` | 环境变量模板（**真实 `.env` 不入库**） |
 
 ---
@@ -174,7 +177,7 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 
 **错误语义**：`401` = 登录过期（前端 `http.js` / `web/src/api/client.ts` 清 token 并回登录态）；业务错误用 HTTP 200 + `ok:false` + `message`；Web 令牌调用非白名单 action 返回「Web 端无权调用该操作」；服务异常用 HTTP 500 + 通用文案，不回传堆栈。
 
-### 4.2 64 个业务 action
+### 4.2 71 个业务 action
 
 action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所属模块、Web 端是否可用、是否写操作与用途摘要；`HANDLERS`、`WEB_ACTIONS`、`MINI_ONLY_ACTIONS` 均由元数据派生，导入时校验两向一一对应（已注册未声明、已声明未实现都会启动即报错）。下表与元数据表必须同步。
 
@@ -241,8 +244,15 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | Banner | `trackBannerEvent` | 小程序 `banners.trackImpressions/trackClick` | 曝光/点击匿名上报；非法参数与不存在的 Banner 静默丢弃 | 无需登录（公开端点） |
 | 套餐 | `getWorkspaceBilling` | `callApi('getWorkspaceBilling', {workspaceId})` | 当前套餐、订阅状态、席位用量、权益与可选套餐列表 | 空间 owner/admin 或团队 owner/manager |
 | 套餐 | `saveWorkspaceBilling` | `callApi('saveWorkspaceBilling', {...})` | 手动分配套餐、状态、席位覆盖、到期/试用时间与备注；写审计 | 空间 owner/admin |
+| 套餐 | `listBillingPlans` | `callApi('listBillingPlans', {})` | 全局套餐目录（含停用）与各套餐使用空间数、可选权益编码 | 平台管理员（`PLATFORM_ADMIN_UIDS`） |
+| 套餐 | `saveBillingPlan` | `callApi('saveBillingPlan', {...})` | 新增/修改套餐名称、席位、权益、月费、状态与排序；停用前校验无未结束订阅 | 平台管理员 |
+| 套餐 | `listWorkspaceSubscriptions` | `callApi('listWorkspaceSubscriptions', {status,planCode,keyword,page,pageSize})` | 跨空间订阅总览：空间、套餐、状态、席位、到期与剩余天数 | 平台管理员 |
+| 订单 | `listBillingOrders` | `callApi('listBillingOrders', {workspaceId?,status?,keyword?,page,pageSize})` | 空间级或平台级订单分页；空间级需 owner/admin | 空间 owner/admin 或平台管理员 |
+| 订单 | `createBillingOrder` | `callApi('createBillingOrder', {workspaceId,planCode,months})` | 创建待支付订单，金额由服务端按套餐月费 × 月数计算；返回个人收款信息 | 空间 owner/admin |
+| 订单 | `submitBillingProof` | `callApi('submitBillingProof', {orderId,proofText,proofNote?})` | 提交微信交易单号，pending → reviewing | 空间 owner/admin |
+| 订单 | `reviewBillingOrder` | `callApi('reviewBillingOrder', {orderId,approve,reviewNote?})` | 平台管理员审核；通过后自动开通或续期订阅 | 平台管理员 |
 | 通知 | `getSubscribeTemplates` | `store.getSubscribeTemplates()` | 返回服务端已配置的模板 ID，小程序订阅授权唯一来源 | 登录 |
-| 通知 | `getNotificationSettings` | `store.getNotificationSettings(teamId?)` | 本人在当前空间的四类订阅开关与模板配置状态（通知设置页） | 登录 / 本人 |
+| 通知 | `getNotificationSettings` | `store.getNotificationSettings(teamId?)` | 本人在当前空间的五类订阅开关与模板配置状态（通知设置页） | 登录 / 本人 |
 | 通知 | `saveNotificationSettings` | `store.saveNotificationSettings(teamId, settings)` | 记录小程序授权结果；服务端只写本人，不接收客户端 user_id | 登录 / 本人 |
 | 通知 | `listNotificationLogs` | `callApi('listNotificationLogs', {...})` | 通知投递分页（sent/skipped/failed 与原因，Web 通知记录页） | 空间 owner/admin |
 | 监控 | `getRuntimeMonitor` | `callApi('getRuntimeMonitor', {workspaceId, windowDays})` | 近 N 天分析成功率/平均耗时、通知汇总、调度器状态 | 空间 owner/admin |
@@ -313,11 +323,11 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 
 ### 消息通知与调度（P6）
 
-- **四类通知**：`daily_remind`（每日填报）、`due_remind`（截止前 N 分钟）、`missing_remind`（当日未提交）、`anomaly_alert`（分析 warning/critical）。
+- **五类通知**：`daily_remind`（每日填报）、`due_remind`（截止前 N 分钟）、`missing_remind`（当日未提交）、`anomaly_alert`（分析 warning/critical）、`subscription_expiry`（套餐到期前 7 天，通知空间 owner/admin，P14）。
 - **模板 ID 可配置**：`WX_TMPL_*` 环境变量为空时只写 `notification_logs`（`status=skipped`），不调用微信；配置后自动生效，无需改代码。
 - **订阅授权**：小程序在「提交」点击的同步链路里调用 `wx.requestSubscribeMessage`（异步请求之后再调用会被微信判定为非法触发），只对已配置模板的类型弹窗；微信单次最多 3 个模板，超过不做拆分会导致整次失败，因此按优先级分批、每次点击只弹一组并按团队轮换（`notify_batch_<teamId>` 记录游标），连续提交即可覆盖全部类型；拒绝、取消或低版本基础库均不阻断提交。授权结果写入 `notification_settings`。
 - **去重**：`notification_logs` 唯一键 `uk_notify_dedupe(user_id, notify_type, scope_key, period_key)`，`INSERT IGNORE` 抢键；`scope_key` 取团队 id（无团队时取空间 id），同一用户在不同团队各发各的，不会互相吞通知；手工重跑或迁移期双跑时同一用户同一团队同一周期仍只发送一次。
-- **调度**：由独立 `scheduler` 容器执行（`python -m app.scheduler_worker`，`SCHEDULER_ENABLED=1`），Web 进程固定 `SCHEDULER_ENABLED=0`，避免 gunicorn 多 worker 重复触发。每日提醒与未提交提醒用 cron，截止提醒每 5 分钟扫描（`due_time - REMIND_BEFORE_MINUTES` 至 `due_time` 之间）；P10 日志归档清理在 `RETENTION_RUN_TIME` 按 `AUDIT_LOG_RETENTION_DAYS` / `NOTIFICATION_LOG_RETENTION_DAYS` 执行，超期先写入归档表再删除主表，单批 `RETENTION_BATCH_SIZE` 行、中途失败可重跑。启停：`docker compose up -d scheduler` / `docker compose stop scheduler`，日志 `docker compose logs -f scheduler`。
+- **调度**：由独立 `scheduler` 容器执行（`python -m app.scheduler_worker`，`SCHEDULER_ENABLED=1`），Web 进程固定 `SCHEDULER_ENABLED=0`，避免 gunicorn 多 worker 重复触发。每日提醒与未提交提醒用 cron，截止提醒每 5 分钟扫描（`due_time - REMIND_BEFORE_MINUTES` 至 `due_time` 之间）；套餐到期提醒每日 `SUBSCRIPTION_REMIND_TIME`（默认 10:00）扫描未来 7 天内到期的订阅，按「用户 + 空间 + 截止日期」去重；P10 日志归档清理在 `RETENTION_RUN_TIME` 按 `AUDIT_LOG_RETENTION_DAYS` / `NOTIFICATION_LOG_RETENTION_DAYS` 执行，超期先写入归档表再删除主表，单批 `RETENTION_BATCH_SIZE` 行、中途失败可重跑。启停：`docker compose up -d scheduler` / `docker compose stop scheduler`，日志 `docker compose logs -f scheduler`。
 - **异常预警**：分析成功后扫描 findings，仅 warning/critical 触发，发给团队 owner/manager 与空间 owner/admin；通知失败只记日志，不影响分析结果。
 - **心跳**：调度进程每 60s 刷新 `scheduler_heartbeats`（每作业一行，含 `next_run_at` 与执行结果）；Web 端 `getRuntimeMonitor` 在进程内调度未启动时读该表，`updated_at` 超过 180s 未刷新即判定「心跳超时」。心跳表为空时显示「已关闭」。
 - **运行监控**：`getRuntimeMonitor` 统计近 N 天分析成功率/平均耗时、通知 sent/skipped/failed 与调度器下次执行时间，Web 工作台内嵌展示。
@@ -353,7 +363,8 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | `home_banners` | `slot`(1..3)、`title`、`description`、`image_url`、`link_type`(none/page/web/contact)、`link_value`、`sort`、`status`(active/inactive)、`is_ad`、`start_at`/`end_at`、`created_by` | `uk_home_banner_slot(slot)` 唯一（固定三图位）；`idx_home_banner_status_sort(status,sort)`；公开接口只返回启用中且在时间窗口内的记录 |
 | `banner_daily_stats` | `banner_id`、`stat_date`(东八区 YYYY-MM-DD)、`impressions`、`clicks`；不存用户标识 | `uk_banner_stat_date(banner_id,stat_date)` 唯一（当日累加）；`idx_banner_stat_date(stat_date)` |
 | `plans` | `code`、`name`、`seat_limit`(空=不限)、`features` JSON、`price_month`、`status`(active/inactive)、`sort` | `uk_plans_code(code)` 唯一；`idx_plans_status_sort`；种子 legacy/free/pro/enterprise |
-| `workspace_subscriptions` | `workspace_id`、`plan_code`、`status`(active/trial/expired/suspended)、`seat_limit`(覆盖套餐)、`started_at`/`expires_at`/`trial_ends_at`、`source`(offline/manual/trial)、`note`、`created_by` | `uk_ws_subscription(workspace_id)` 唯一（一空间一条）；`idx_ws_subscription_plan`；无记录回退 free |
+| `workspace_subscriptions` | `workspace_id`、`plan_code`、`status`(active/trial/expired/suspended)、`seat_limit`(覆盖套餐)、`started_at`/`expires_at`/`trial_ends_at`、`source`(offline/manual/trial/wechat_personal)、`note`、`created_by` | `uk_ws_subscription(workspace_id)` 唯一（一空间一条）；`idx_ws_subscription_plan`；无记录回退 free |
+| `billing_orders` | `order_no`、`workspace_id`、`plan_code`/`plan_name`、`months`(1/3/6/12)、`amount`、`status`(pending/reviewing/approved/rejected/expired)、`channel`(wechat_personal)、`proof_text`/`proof_note`、`submitted_at`、`reviewed_by`/`reviewed_at`/`review_note`、`created_by`、`expires_at` | `uk_billing_order_no(order_no)` 唯一；`idx_billing_order_ws`、`idx_billing_order_status`、`idx_billing_order_expire`；超时 pending 由调度关闭 |
 
 **套餐与席位（P13）**
 
@@ -362,6 +373,14 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 - 席位上限：空间 `seat_limit` 覆盖优先，其次套餐 `seat_limit`；两者都为空表示不限。席位用量按空间内各团队 `status='active'` 且 `left_at IS NULL` 的成员按 `user_id` 去重统计。
 - `joinTeam` 在新增成员或退出后重新加入前调用 `billing.seat_error`：已占席用户直接放行，不限席位直接放行，否则达到上限时拒绝并返回可展示文案。创建团队自带的 owner 不在创建时额外校验席位（创建者通常已是空间成员），由后续 `joinTeam` 统一约束。
 - 本阶段不接线上支付，`saveWorkspaceBilling` 只做手动分配并写审计；权益 `features` 仅提供读取与 `has_feature` 判定，暂不改变现有业务行为。
+
+**套餐订单（P15）**
+
+- 没有微信支付商户号：展示个人微信收款码，用户转账后提交微信交易单号，平台管理员在 Web「订单审核」人工通过或驳回；不实现官方支付回调与 JSAPI。
+- 状态机：`pending → reviewing → approved / rejected`；超过 `PAY_ORDER_TTL_MINUTES`（默认 1440 分钟）仍为 `pending` 的订单由每 30 分钟一次的 `p15_order_expire` 调度关闭为 `expired`。
+- 金额由服务端按套餐 `price_month × months` 计算，月数仅支持 1/3/6/12；未设置月费的套餐不能下单。
+- 审核通过写入 `workspace_subscriptions`，`source=wechat_personal`；当前订阅未过期则从原到期时间顺延，已过期或无订阅则从审核通过时间起算。
+- 状态跃迁使用条件更新（`WHERE status=...`），重复点击不会重复开通或重复顺延。
 
 **字段/时间契约（回归关键）**
 
@@ -503,10 +522,13 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | `WEB_ORIGIN` | `https://api.modouyu.top` | Web 管理后台来源，CORS 白名单 |
 | `WEB_TOKEN_TTL_HOURS` | `12` | Web token 有效期（`aud=web`） |
 | `WX_HTTP_TIMEOUT` | `5` | 微信接口超时（秒） |
-| `WX_TMPL_DAILY_REMIND` / `WX_TMPL_DUE_REMIND` / `WX_TMPL_MISSING_REMIND` / `WX_TMPL_ANOMALY_ALERT` | 空 | 四类订阅消息模板 ID，**唯一配置源**（小程序通过 `getSubscribeTemplates` 拉取）；留空只记录 skipped，不调微信 |
+| `WX_TMPL_DAILY_REMIND` / `WX_TMPL_DUE_REMIND` / `WX_TMPL_MISSING_REMIND` / `WX_TMPL_ANOMALY_ALERT` / `WX_TMPL_SUBSCRIPTION_EXPIRY` | 空 | 五类订阅消息模板 ID，**唯一配置源**（小程序通过 `getSubscribeTemplates` 拉取）；留空只记录 skipped，不调微信 |
+| `PLATFORM_ADMIN_UIDS` | 空 | 平台管理员 openid 白名单（逗号分隔）；可管理全局套餐目录、跨空间订阅总览与订单审核，需同时是某个空间的管理者才能 Web 登录 |
+| `PAY_PERSONAL_QR_URL` / `PAY_PERSONAL_ACCOUNT_NAME` | 空 | P15 个人微信收款码图片地址与收款人展示名；留空时前端提示联系管理员 |
+| `PAY_ORDER_TTL_MINUTES` | `1440` | 待支付订单超时分钟数，超时由调度关闭 |
 | `SCHEDULER_ENABLED` | `0` / `1` | 调度开关；compose 中 backend 固定 `0`、scheduler 容器固定 `1`，手工运行时按需设置 |
 | `SCHEDULER_TZ` | `Asia/Shanghai` | 调度时区 |
-| `DAILY_REMIND_TIME` / `MISSING_REMIND_TIME` | `09:00` / `20:00` | 每日填报 / 未提交提醒时间（HH:MM） |
+| `DAILY_REMIND_TIME` / `MISSING_REMIND_TIME` / `SUBSCRIPTION_REMIND_TIME` | `09:00` / `20:00` / `10:00` | 每日填报 / 未提交 / 套餐到期提醒时间（HH:MM） |
 | `REMIND_BEFORE_MINUTES` | `30` | 截止提醒提前量（分钟） |
 | `AUDIT_LOG_RETENTION_DAYS` / `NOTIFICATION_LOG_RETENTION_DAYS` | `180` | 审计/通知日志保留天数，超期先归档再删除；`0` 关闭该表清理 |
 | `RETENTION_RUN_TIME` | `03:30` | 每日归档清理执行时间（HH:MM） |
@@ -541,14 +563,15 @@ npm run build               # 类型检查 + 产物 web/dist/
 ## 11. 上线清单
 
 - [ ] `server/.env` 配齐 DB / `WX_APPID` / `WX_SECRET` / `JWT_SECRET` / `WEB_ORIGIN`，`.env` 不入库
-- [ ] `python -m app.init_db` 成功，25 张表与唯一索引齐全（全新安装）
-- [ ] 存量环境按顺序执行 `server/sql/migrate_p2_report_tasks.sql` → `migrate_p3_analysis.sql` → `migrate_p4_workspaces.sql` → `migrate_p5_web_tickets.sql` → `migrate_p6_notifications.sql` → `migrate_p6_heartbeat.sql` → `migrate_p7_notify_scope.sql` → `migrate_p8_analysis_workspace.sql` → `migrate_p9_analysis_comparisons.sql` → `migrate_p10_log_archive.sql` → `migrate_p11_home_banners.sql` → `migrate_p12_banner_stats.sql` → `migrate_p13_billing.sql`（均幂等，脚本末尾自检数字需符合 README 说明）
+- [ ] `python -m app.init_db` 成功，26 张表与唯一索引齐全（全新安装）
+- [ ] 存量环境按顺序执行 `server/sql/migrate_p2_report_tasks.sql` → `migrate_p3_analysis.sql` → `migrate_p4_workspaces.sql` → `migrate_p5_web_tickets.sql` → `migrate_p6_notifications.sql` → `migrate_p6_heartbeat.sql` → `migrate_p7_notify_scope.sql` → `migrate_p8_analysis_workspace.sql` → `migrate_p9_analysis_comparisons.sql` → `migrate_p10_log_archive.sql` → `migrate_p11_home_banners.sql` → `migrate_p12_banner_stats.sql` → `migrate_p13_billing.sql` → `migrate_p15_billing_orders.sql`（均幂等，脚本末尾自检数字需符合 README 说明）
+- [ ] P15 迁移后核对 `billing_orders_exists=1`、`billing_orders_pending=0`
 - [ ] P4 迁移后核对：`teams_without_workspace=0`、四张子表 `*_null_workspace=0`、`workspace_count=team_count`、`departments_depth_over_3=0`
 - [ ] P5 迁移后核对 `web_login_tickets_exists=1`
 - [ ] P6 迁移后核对 `notification_tables_exists=2`、`uk_notify_dedupe_exists=3`、`uk_notification_setting_exists=3`
 - [ ] P7 迁移后核对 `scope_key_column_exists=1`、`uk_notify_dedupe_has_scope=1`、`backfill_pending_rows=0`
 - [ ] P8 迁移后核对 `analysis_workspace_column_exists=1`、`idx_analysis_ws_time_exists=1`、`backfill_pending_rows=0`
-- [ ] 微信公众平台申请四类订阅消息模板并填入服务端 `WX_TMPL_*`；小程序无需再填模板 ID，填报页会通过 `getSubscribeTemplates` 自动拉取，小程序后台仍需把模板加入本小程序
+- [ ] 微信公众平台申请五类订阅消息模板并填入服务端 `WX_TMPL_*`；小程序无需再填模板 ID，填报页会通过 `getSubscribeTemplates` 自动拉取，小程序后台仍需把模板加入本小程序
 - [ ] `utils/config.js` 的 `RELEASE_BASE` / `DEV_BASE` 指向已备案 HTTPS 域名
 - [ ] 微信公众平台配置 **request 合法域名**
 - [ ] 小程序已发布包含 `pages/login-confirm/login-confirm` 的版本
@@ -563,7 +586,7 @@ npm run build               # 类型检查 + 产物 web/dist/
 
 | 检查项 | 方法 | 期望 |
 |---|---|---|
-| action 对账 | `cd server && python -m pytest -q tests/test_contract.py`（即 finish.sh 验证 3 的单测） | 64 个，名称严格一一对应 |
+| action 对账 | `cd server && python -m pytest -q tests/test_contract.py`（即 finish.sh 验证 3 的单测） | 71 个，名称严格一一对应 |
 | 云开发残留 | 检索 `wx.cloud` / `cloud-config` / `cloudbaserc` | 活跃 JS 中 0 命中 |
 | 名称一致性 | 检索历史项目名字面（模式见 `server/finish.sh` 验证 5） | 活跃代码中 0 命中 |
 | Python 语法 | `python -m compileall -q server/app server/tests` | 全通过 |
@@ -584,6 +607,8 @@ npm run build               # 类型检查 + 产物 web/dist/
 | B3 报表导出 | `cd server && python -m pytest -q tests/test_report_export.py` | 团队周期 6 个 Sheet、个人统计空分母「数据不足」、排行 null 置底、对比快照、权限与非法类型 |
 | B4 模板 Diff/字典 | `cd server && python -m pytest -q tests/test_template_diff.py` | 字段新增/删除/修改、元信息变更、同模板校验、权限、字段字典冲突与使用计数 |
 | P13 套餐与席位 | `cd server && python -m pytest -q tests/test_billing.py` | 状态到期推导、试用结束、席位覆盖优先、满员拒绝、已占席放行、无订阅回退 free |
+| P14 平台套餐与到期提醒 | `cd server && python -m pytest -q tests/test_billing.py` | 平台管理员白名单、未知权益拒绝、停用前订阅校验、到期天数与剩余天数、到期提醒收件人与去重键 |
+| P15 套餐订单 | `cd server && python -m pytest -q tests/test_billing_orders.py` | 金额=月费×月数、月数白名单、凭证提交条件更新、未过期顺延/已过期重算、驳回原因必填、超时关闭与调度作业 |
 | Web 构建 | `cd web && npm run build` | 类型检查与构建通过 |
 | 跳转方式 | 检索 `navigateTo.*pages/index/index` | 0 命中（index 是 tabBar 页，必须用 `switchTab`） |
 | 占位域名 | 检索 `example.com` 在 `utils/config.js` | 上线前已替换；未替换时前端会明确报错 |
@@ -592,8 +617,8 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 死字段 | 检索 `hasTeam` / `myTeams` / `ignoreScope` | 仅历史注释可命中，代码 0 命中 |
 
 > `server/finish.sh` 为**纯验证脚本**：一次跑完 8 项验证（依赖预检 / compileall / pytest / `node --check` / 残留与名称一致性 / 首次启动配置自检 / `ruff` + `mypy` / Web `vitest`），任一失败项汇总为 `FAIL=1` 退出码；只验证，不修改或删除任何文件，`--verify-only` 为兼容旧用法的等价参数。`ruff`/`mypy` 或 `web/node_modules` 缺失时对应项提示跳过，不判失败。
-> 最近一次验证（`bash server/finish.sh`）：8/8 通过（验证 5 仅剩 `.trae/documents` 已知误报）；服务端 `272 passed, 8 skipped`，Web `vitest` `31 passed`，`ruff` + `mypy` 全通过。
-> 契约对账口径：前端 64 个 action ↔ 后端 64 个 `HANDLERS`；云开发引用、旧名称与死字段在活跃代码中均为 0 命中。
+> 最近一次验证（`bash server/finish.sh`）：8/8 通过（验证 5 仅剩 `.trae/documents` 已知误报）；服务端 `279 passed, 8 skipped`，Web `vitest` `31 passed`，`ruff` + `mypy` 全通过。
+> 契约对账口径：前端 71 个 action ↔ 后端 71 个 `HANDLERS`；云开发引用、旧名称与死字段在活跃代码中均为 0 命中。
 
 ---
 
@@ -664,6 +689,8 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 2026-12-08 | P11 首页 3 图 Banner：新增 `home_banners` 表（slot 唯一，固定三位）与 `GET /marketing/home-banners` 公开只读接口；小程序新增 `utils/banners.js`（5 分钟缓存 + 兜底内容）并在未登录与登录后首页展示，移除原文字轮播；无新增 action |
 | 2026-12-08 | P12 Banner 管理与统计：新增 `banner_daily_stats` 表（`banner_id + stat_date` 唯一，不存用户标识）与 `POST /marketing/banner-events` 匿名埋点；新增 `listHomeBanners` / `saveHomeBanner` / `getBannerStats` / `trackBannerEvent` 4 个 action（58→62）；Web 新增「首页 Banner」页（3 位编辑/上下线/排序/定时/预览/曝光点击统计）；小程序每 Banner 每会话上报一次曝光、点击即上报且失败静默 |
 | 2026-12-08 | P13 套餐与席位：新增 `plans`（code 唯一，种子 legacy/free/pro/enterprise）与 `workspace_subscriptions`（workspace_id 唯一）两表，P13 迁移把存量空间回填 legacy、无订阅回退 free；`services/billing.py` 单点实现生效套餐、权益、席位用量与校验；新增 `getWorkspaceBilling` / `saveWorkspaceBilling` 2 个 action（62→64，仅空间 owner/admin 可写并写审计）；`joinTeam` 接入席位上限校验；Web 新增「套餐与席位」页（状态/到期/席位进度/权益/手动分配）；不接线上支付 |
+| 2026-12-08 | P14 平台套餐管理与到期提醒：新增 `PLATFORM_ADMIN_UIDS` 白名单与 `listBillingPlans` / `saveBillingPlan` / `listWorkspaceSubscriptions` 3 个 action（64→67，套餐目录与跨空间订阅总览仅平台管理员可用）；Web「套餐与席位」增加套餐目录、空间订阅两个平台页签、到期横幅与剩余天数；新增第五类通知 `subscription_expiry` 与 `WX_TMPL_SUBSCRIPTION_EXPIRY`，调度每日 `SUBSCRIPTION_REMIND_TIME` 扫描未来 7 天内到期订阅，按「用户 + 空间 + 截止日期」去重并复用小程序订阅授权（`services/scheduler.py` 与独立容器 `scheduler_worker.py` 的作业表同步新增）；无新增表 |
+| 2026-12-08 | P15 套餐订单：新增 `billing_orders` 表与 P15 迁移/回滚（26 张表）；无商户号场景采用个人微信收款码 + 人工审核：空间 owner/admin 创建订单并提交交易单号，平台管理员在 Web「订单审核」通过后自动开通/续期；续期未过期顺延原到期时间、已过期从审核时间起算；新增 `listBillingOrders` / `createBillingOrder` / `submitBillingProof` / `reviewBillingOrder` 4 个 action（67→71）；调度每 30 分钟关闭超时待支付订单；新增 `PAY_PERSONAL_QR_URL` / `PAY_PERSONAL_ACCOUNT_NAME` / `PAY_ORDER_TTL_MINUTES` 环境变量 |
 
 ---
 
@@ -695,8 +722,8 @@ npm run build               # 类型检查 + 产物 web/dist/
 | T17 | 通知骨架 | 不配 `WX_TMPL_*` 提交一条日报 → 查看 `notification_logs` | 记录 `status=skipped`、原因为「未配置订阅消息模板」，填报本身成功不受影响 | P6 通知 |
 | T18 | 通知去重 | 两个 gunicorn worker 同时触发同一周期提醒 | 同一 `(user_id, notify_type, period_key)` 只有一条记录，微信只收到一次 | P6 调度 |
 | T19 | Web 扫码登录 | 打开 `https://api.modouyu.top/` → 微信扫码 → 小程序内点「确认登录」 | 空间 owner/admin 或团队 owner/manager 自动进入工作台；普通 member/viewer 提示「仅团队创建人及以上权限人员可登录管理后台」；同一二维码重复轮询只发一次令牌；5 分钟后过期自动换码 | P5 登录 |
-| T20 | Web 白名单与导出 | Web 登录后切换空间/团队，浏览组织/模板/任务/数据/报表中心/首页 Banner/套餐与席位/分析/通知记录/审计；在数据中心导出明细，在报表中心导出四类报表 | 数据与小程序一致；导出列头/权限与列表一致；空分母显示「数据不足」；用 Web 令牌直接调 `saveEntry` 返回「Web 端无权调用该操作」；非空间 owner/admin 保存套餐被拒 | P5 白名单 / 导出 / B3 / P12 / P13 |
-| T21 | 通知设置与记录 | 小程序「我的 → 通知设置」查看四类开关与模板状态，关闭一类后触发提醒；Web「通知记录」按类型/状态筛选 | 设置落库并影响发送；未配置模板显示未配置；Web 可看到 sent/skipped/failed 与原因 | 批次 A 通知闭环 |
+| T20 | Web 白名单与导出 | Web 登录后切换空间/团队，浏览组织/模板/任务/数据/报表中心/首页 Banner/套餐与席位/分析/通知记录/审计；平台管理员额外查看套餐目录与空间订阅总览；在数据中心导出明细，在报表中心导出四类报表 | 数据与小程序一致；导出列头/权限与列表一致；空分母显示「数据不足」；用 Web 令牌直接调 `saveEntry` 返回「Web 端无权调用该操作」；非空间 owner/admin 保存套餐被拒；非平台管理员访问套餐目录被拒 | P5 白名单 / 导出 / B3 / P12 / P13 / P14 |
+| T21 | 通知设置与记录 | 小程序「我的 → 通知设置」查看五类开关与模板状态，关闭一类后触发提醒；Web「通知记录」按类型/状态筛选 | 设置落库并影响发送；未配置模板显示未配置；Web 可看到 sent/skipped/failed 与原因 | 批次 A 通知闭环 / P14 |
 
 > T13 的输出建议整段贴回对话，便于按具体报错逐条收尾。
 

@@ -14,12 +14,12 @@
 | `app/auth.py` | `code2session` + 小程序/Web 双 aud JWT 签发/验签 |
 | `app/config.py` | 环境变量 + 启动时密钥校验 |
 | `app/db.py` | MySQL 连接、字符串主键、JSON 列、标识符白名单 |
-| `app/handlers/` | 64 个在用业务 action（团队/成员/模板/录入/任务/分析/对比/统计/组织/审计/Web/通知/Banner/套餐席位） |
+| `app/handlers/` | 71 个在用业务 action（团队/成员/模板/录入/任务/分析/对比/统计/组织/审计/Web/通知/Banner/套餐席位/平台管理/订单） |
 | `app/services/` | 应提交口径、指标计算、规则引擎、分析执行、组织权限、微信客户端、Excel 导出、报表导出、通知与调度（单点实现） |
 | `app/init_db.py` | 幂等建表入口 |
 | `pyproject.toml` | ruff / mypy 配置（静态检查规则基线） |
 | `requirements-dev.txt` | 开发与 CI 依赖：`ruff`、`mypy`（生产镜像不安装） |
-| `sql/schema.sql` | 25 张表全量 DDL + 唯一索引（全新安装用） |
+| `sql/schema.sql` | 26 张表全量 DDL + 唯一索引（全新安装用） |
 | `sql/migrate_p2_report_tasks.sql` | P2 增量迁移：填报任务表（存量库用，幂等） |
 | `sql/migrate_p3_analysis.sql` | P3 增量迁移：分析引擎 5 张表（存量库用，幂等，依赖 P2） |
 | `sql/migrate_p4_workspaces.sql` | P4 增量迁移：工作空间/部门/空间成员 + 冗余 `workspace_id`（幂等，依赖 P3） |
@@ -44,6 +44,8 @@
 | `sql/migrate_p12_banner_stats_rollback.sql` | P12 回滚：仅删除 `banner_daily_stats`，Banner 配置不受影响 |
 | `sql/migrate_p13_billing.sql` | P13 增量迁移：套餐目录与空间订阅表，回填存量空间为 legacy（幂等） |
 | `sql/migrate_p13_billing_rollback.sql` | P13 回滚：仅删除套餐与订阅表，空间与业务数据不受影响 |
+| `sql/migrate_p15_billing_orders.sql` | P15 增量迁移：套餐订单表，个人微信收款码 + 人工审核（幂等） |
+| `sql/migrate_p15_billing_orders_rollback.sql` | P15 回滚：仅删除订单表，不回滚已开通的订阅 |
 | `tests/` | 契约、鉴权与业务流程单元测试（不依赖真实 MySQL）；`test_db_integration.py` 为可选真实 MySQL 集成测试 |
 | `finish.sh` | 8 项验证（项目根执行）；只验证，不修改或删除任何文件 |
 
@@ -54,7 +56,7 @@ cd server
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env      # 填入 DB / WX_APPID / WX_SECRET / JWT_SECRET
-python -m app.init_db     # 建库建表（全新安装：25 张表，幂等）
+python -m app.init_db     # 建库建表（全新安装：26 张表，幂等）
 python -m pytest -q       # 部署前回归
 python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
 ```
@@ -134,6 +136,10 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
 # P13：套餐目录与空间订阅（依赖 P4，自动回填存量空间为 legacy）
 docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
   < sql/migrate_p13_billing.sql
+
+# P15：套餐订单（依赖 P13，个人微信收款码 + 人工审核）
+docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
+  < sql/migrate_p15_billing_orders.sql
 ```
 
 - P11/P12 上线还需把 `deploy/nginx.conf`（或 `nginx-full.conf`）里新增的 `/marketing/` 反代同步到线上并 `nginx -t && systemctl reload nginx`；否则公开 Banner 查询与埋点接口会被 Web 静态站点的 `location /` 接管。
@@ -152,6 +158,7 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
   - P11 的 `home_banners_exists` / `uk_home_banner_slot_exists` 均应为 `1`，`home_banners_seeded` 应为 `3`。
   - P12 的 `banner_daily_stats_exists` 应为 `1`；`uk_banner_stat_date_columns` 应为 `2`（唯一键按列计数）。
   - P13 的 `plans_exists` 应为 `1`；`plans_seeded` 应为 `4`；`workspaces_without_subscription` 应为 `0`（存量空间已回填 legacy）。
+  - P15 的 `billing_orders_exists` 应为 `1`；`billing_orders_pending` 应为 `0`。
 - P4 回滚（`migrate_p4_rollback.sql`）**有损**：删除三张组织表与全部 P4 新增列，执行前必须全库备份并先把应用回退到 P3。
 - P5 回滚（`migrate_p5_rollback.sql`）只删除 `web_login_tickets`，业务数据不受影响；建议先下线 Web 静态站点。
 - P6 回滚（`migrate_p6_rollback.sql`）只删除 `notification_settings` / `notification_logs`；心跳回滚（`migrate_p6_heartbeat_rollback.sql`）只删除 `scheduler_heartbeats`。两者执行前都先停调度容器（`docker compose stop scheduler`），避免调度器写已删除表。
@@ -162,6 +169,7 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
 - P11 回滚（`migrate_p11_home_banners_rollback.sql`）只删除 `home_banners`，业务数据不受影响；首页会回落到小程序内置兜底内容。
 - P12 回滚（`migrate_p12_banner_stats_rollback.sql`）只删除 `banner_daily_stats`，Banner 配置不受影响；执行前先停服务端，避免埋点写入已删除表。
 - P13 回滚（`migrate_p13_billing_rollback.sql`）只删除 `workspace_subscriptions` 与 `plans`，空间与业务数据不受影响；执行前先停服务端。
+- P15 回滚（`migrate_p15_billing_orders_rollback.sql`）只删除 `billing_orders`，不会回滚已审核通过写入的订阅；执行前先停服务端与调度容器。
 - 自检数字不符即视为迁移未生效，先排查再启动服务。
 - 非 Docker 部署把 `docker compose exec -T mysql mysql ...` 换成 `mysql -h <host> -u <user> -p <db>` 即可，脚本内含 `SET NAMES utf8mb4;`。
 
@@ -186,7 +194,7 @@ docker stop jinribao_it_mysql
 
 - 未设置 `TEST_MYSQL_URL` 时整份文件自动跳过，`python -m pytest -q` 行为不变；`finish.sh` 也只在设置了该变量时才执行它。
 - **`TEST_MYSQL_URL` 必须指向一次性库**：测试开头执行 `DROP DATABASE`。脚本会拒绝 `jinribao` / `mysql` / `sys` / `information_schema` / `performance_schema`。
-- 覆盖范围：schema 建出 25 张表；p2–p13 迁移各执行两次仍成功且结构正确；关键唯一索引列顺序；通知去重按团队隔离、同团队幂等；订阅设置 upsert 只留一行；`analysis_tasks.workspace_id` 列与索引；`analysis_comparisons` 幂等键与索引；P10 归档表时间索引；P11 Banner 表 slot 唯一键；P12 `(banner_id, stat_date)` 唯一键；P13 套餐 `code` 唯一键与空间订阅 `workspace_id` 唯一键。
+- 覆盖范围：schema 建出 26 张表；p2–p15 迁移各执行两次仍成功且结构正确；关键唯一索引列顺序；通知去重按团队隔离、同团队幂等；订阅设置 upsert 只留一行；`analysis_tasks.workspace_id` 列与索引；`analysis_comparisons` 幂等键与索引；P10 归档表时间索引；P11 Banner 表 slot 唯一键；P12 `(banner_id, stat_date)` 唯一键；P13 套餐 `code` 唯一键与空间订阅 `workspace_id` 唯一键；P15 订单号唯一键与空间时间索引。
 - 首次拉取镜像需联网；CI 里可用 `services: mysql:8` 提供同样的库，并注入 `TEST_MYSQL_URL`。
 
 ## Web 管理后台（P5）

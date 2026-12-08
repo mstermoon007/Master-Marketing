@@ -22,7 +22,7 @@ from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
 from . import config
-from .services import notify
+from .services import billing, billing_orders, notify
 from .services.scheduler import (
     DB_WAIT_TIMEOUT_SECONDS,
     add_heartbeat_job,
@@ -45,6 +45,7 @@ def _build_scheduler() -> BlockingScheduler:
     """构建阻塞式调度器；作业定义与 services/scheduler.py 保持一致。"""
     daily_hour, daily_minute = parse_hm(config.DAILY_REMIND_TIME, "09:00")
     missing_hour, missing_minute = parse_hm(config.MISSING_REMIND_TIME, "20:00")
+    sub_hour, sub_minute = parse_hm(config.SUBSCRIPTION_REMIND_TIME, "10:00")
 
     sched = BlockingScheduler(
         timezone=config.SCHEDULER_TZ,
@@ -69,6 +70,20 @@ def _build_scheduler() -> BlockingScheduler:
         IntervalTrigger(minutes=5),
         id="p6_due_remind",
         name="截止前提醒",
+        replace_existing=True,
+    )
+    sched.add_job(
+        with_conn(billing.run_expiry_reminders, job_id="p13_subscription_remind"),
+        CronTrigger(hour=sub_hour, minute=sub_minute),
+        id="p13_subscription_remind",
+        name="套餐到期提醒",
+        replace_existing=True,
+    )
+    sched.add_job(
+        with_conn(billing_orders.expire_orders, job_id="p15_order_expire"),
+        IntervalTrigger(minutes=30),
+        id="p15_order_expire",
+        name="订单超时关闭",
         replace_existing=True,
     )
     add_retention_job(sched)
@@ -115,9 +130,10 @@ def main() -> int:
     signal.signal(signal.SIGINT, _handle_signal)
 
     logger.info(
-        "独立调度进程启动：daily=%s missing=%s tz=%s",
+        "独立调度进程启动：daily=%s missing=%s sub=%s tz=%s",
         config.DAILY_REMIND_TIME,
         config.MISSING_REMIND_TIME,
+        config.SUBSCRIPTION_REMIND_TIME,
         config.SCHEDULER_TZ,
     )
     try:

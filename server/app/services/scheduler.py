@@ -20,7 +20,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from .. import config, db
-from . import notify, retention
+from . import billing, billing_orders, notify, retention
 
 logger = logging.getLogger("jinribao.scheduler")
 
@@ -210,6 +210,7 @@ def start() -> bool:
     _scheduler = BackgroundScheduler(timezone=config.SCHEDULER_TZ)
     daily_h, daily_m = parse_hm(config.DAILY_REMIND_TIME, "09:00")
     missing_h, missing_m = parse_hm(config.MISSING_REMIND_TIME, "20:00")
+    sub_h, sub_m = parse_hm(config.SUBSCRIPTION_REMIND_TIME, "10:00")
 
     _scheduler.add_job(
         with_conn(notify.run_daily_reminders, job_id="p6_daily_remind"), "cron",
@@ -228,11 +229,22 @@ def start() -> bool:
         minutes=5, id="p6_due_remind", name="截止前提醒",
         replace_existing=True, coalesce=True, max_instances=1,
     )
+    _scheduler.add_job(
+        with_conn(billing.run_expiry_reminders, job_id="p13_subscription_remind"), "cron",
+        hour=sub_h, minute=sub_m, id="p13_subscription_remind",
+        name="套餐到期提醒", replace_existing=True, coalesce=True, max_instances=1,
+        misfire_grace_time=1800,
+    )
+    _scheduler.add_job(
+        with_conn(billing_orders.expire_orders, job_id="p15_order_expire"), "interval",
+        minutes=30, id="p15_order_expire", name="订单超时关闭",
+        replace_existing=True, coalesce=True, max_instances=1,
+    )
     add_retention_job(_scheduler)
     add_heartbeat_job(_scheduler)
     _scheduler.start()
-    logger.info("scheduler started: daily=%02d:%02d missing=%02d:%02d tz=%s",
-                daily_h, daily_m, missing_h, missing_m, config.SCHEDULER_TZ)
+    logger.info("scheduler started: daily=%02d:%02d missing=%02d:%02d sub=%02d:%02d tz=%s",
+                daily_h, daily_m, missing_h, missing_m, sub_h, sub_m, config.SCHEDULER_TZ)
     return True
 
 

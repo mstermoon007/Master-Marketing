@@ -234,7 +234,7 @@ async function getSubscribeTemplates() {
   return callApi('getSubscribeTemplates', {})
 }
 
-// 本人在当前空间的四类订阅开关与模板配置状态
+// 本人在当前空间的五类订阅开关与模板配置状态
 async function getNotificationSettings(teamId) {
   return callApi('getNotificationSettings', { teamId: teamId || '' })
 }

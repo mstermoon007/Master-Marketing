@@ -9,8 +9,8 @@
 本地起库示例见 `server/README.md`「真实 MySQL 集成测试」。
 
 覆盖范围：
-1. schema.sql 能在真实 MySQL 8 上完整建表（25 张，含 P10 归档表、P11 Banner 表、P12 统计表与 P13 套餐/订阅表）；
-2. p2–p13 全部迁移脚本可重复执行且最终结构正确；
+1. schema.sql 能在真实 MySQL 8 上完整建表（26 张，含 P10 归档表、P11 Banner 表、P12 统计表、P13 套餐/订阅表与 P15 订单表）；
+2. p2–p15 全部迁移脚本可重复执行且最终结构正确；
 3. 通知去重在真实唯一键下按团队隔离、同团队仍去重；
 4. 订阅设置 upsert 只保留一行；
 5. 关键唯一索引的列顺序与契约一致；
@@ -45,6 +45,7 @@ MIGRATIONS = (
     SQL_DIR / "migrate_p11_home_banners.sql",
     SQL_DIR / "migrate_p12_banner_stats.sql",
     SQL_DIR / "migrate_p13_billing.sql",
+    SQL_DIR / "migrate_p15_billing_orders.sql",
 )
 
 EXPECTED_TABLES = {
@@ -56,6 +57,7 @@ EXPECTED_TABLES = {
     "scheduler_heartbeats", "audit_logs_archive", "notification_logs_archive",
     "home_banners", "banner_daily_stats",
     "plans", "workspace_subscriptions",
+    "billing_orders",
 }
 
 TEST_URL = os.environ.get("TEST_MYSQL_URL", "").strip()
@@ -177,6 +179,10 @@ def test_key_unique_indexes_match_contract(conn):
     assert _index_columns(conn, "plans", "uk_plans_code") == ["code"]
     assert _index_columns(conn, "workspace_subscriptions", "uk_ws_subscription") == [
         "workspace_id",
+    ]
+    assert _index_columns(conn, "billing_orders", "uk_billing_order_no") == ["order_no"]
+    assert _index_columns(conn, "billing_orders", "idx_billing_order_ws") == [
+        "workspace_id", "created_at",
     ]
 
 

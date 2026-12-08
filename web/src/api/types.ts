@@ -386,11 +386,97 @@ export interface WorkspaceBilling {
   seatRemaining: number | null
   features: string[]
   expired: boolean
+  expiresInDays: number | null
+  expiringSoon: boolean
+}
+
+export interface BillingPayment {
+  channel: string
+  personalQrUrl: string
+  payee: string
+  orderTtlMinutes: number
+  enabled: boolean
 }
 
 export interface BillingResponse {
   billing: WorkspaceBilling
   plans: PlanSummary[]
+  platformAdmin: boolean
+  payment: BillingPayment
+}
+
+export interface BillingPlanRow extends PlanSummary {
+  status: string
+  usageCount: number
+}
+
+export interface BillingPlansResponse {
+  plans: BillingPlanRow[]
+  features: string[]
+}
+
+export interface WorkspaceSubscriptionRow {
+  workspaceId: string
+  workspaceCode: string
+  workspaceName: string
+  planCode: string
+  planName: string
+  status: string
+  source: string | null
+  seatLimit: number | null
+  seatsUsed: number
+  startedAt: string | null
+  expiresAt: string | null
+  expiresInDays: number | null
+  expiringSoon: boolean
+}
+
+export interface WorkspaceSubscriptionPage {
+  items: WorkspaceSubscriptionRow[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export interface BillingOrderRow {
+  id: string
+  orderNo: string
+  workspaceId: string
+  workspaceCode: string | null
+  workspaceName: string | null
+  planCode: string
+  planName: string
+  months: number
+  amount: number
+  status: string
+  channel: string
+  proofText: string | null
+  proofNote: string | null
+  submittedAt: string | null
+  reviewedBy: string | null
+  reviewedAt: string | null
+  reviewNote: string | null
+  createdBy: string
+  createdAt: string
+  updatedAt: string
+  expiresAt: string | null
+}
+
+export interface BillingOrderPage {
+  items: BillingOrderRow[]
+  total: number
+  page: number
+  pageSize: number
+}
+
+export interface BillingOrderCreateResponse {
+  order: BillingOrderRow
+  payment: BillingPayment
+}
+
+export interface BillingOrderReviewResponse {
+  order: BillingOrderRow
+  billing?: WorkspaceBilling
 }
 
 export interface NotificationLogRow {
