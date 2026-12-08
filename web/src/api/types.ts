@@ -309,6 +309,90 @@ export interface AuditPage {
   pageSize: number
 }
 
+export interface HomeBanner {
+  id: string
+  slot: number
+  title: string
+  description: string | null
+  image_url: string | null
+  link_type: string
+  link_value: string | null
+  sort: number
+  status: string
+  is_ad: number
+  start_at: string | null
+  end_at: string | null
+  created_at?: string | null
+  updated_at?: string | null
+}
+
+export interface BannerStatItem {
+  bannerId: string
+  date: string
+  impressions: number
+  clicks: number
+  ctr: number | null
+}
+
+export interface BannerStatTotal {
+  bannerId?: string
+  impressions: number
+  clicks: number
+  ctr: number | null
+}
+
+export interface BannerStats {
+  from: string
+  to: string
+  items: BannerStatItem[]
+  totals: BannerStatTotal
+  byBanner: BannerStatTotal[]
+}
+
+export interface PlanSummary {
+  code: string
+  name: string
+  seatLimit: number | null
+  features: string[]
+  priceMonth: number
+  sort: number
+}
+
+export interface WorkspaceSubscriptionView {
+  status: string
+  source: string
+  seatLimit: number | null
+  startedAt: string
+  expiresAt: string | null
+  trialEndsAt: string | null
+  note: string | null
+  updatedAt: string
+}
+
+export interface WorkspaceBilling {
+  workspaceId: string
+  plan: {
+    code: string
+    name: string
+    seatLimit: number | null
+    features: string[]
+    priceMonth: number
+    status: string
+  } | null
+  subscription: WorkspaceSubscriptionView | null
+  status: string
+  seatLimit: number | null
+  seatsUsed: number
+  seatRemaining: number | null
+  features: string[]
+  expired: boolean
+}
+
+export interface BillingResponse {
+  billing: WorkspaceBilling
+  plans: PlanSummary[]
+}
+
 export interface NotificationLogRow {
   id: string
   workspace_id: string

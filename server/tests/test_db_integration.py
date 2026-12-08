@@ -9,8 +9,8 @@
 本地起库示例见 `server/README.md`「真实 MySQL 集成测试」。
 
 覆盖范围：
-1. schema.sql 能在真实 MySQL 8 上完整建表（21 张，含 P10 归档表）；
-2. p2–p10 全部迁移脚本可重复执行且最终结构正确；
+1. schema.sql 能在真实 MySQL 8 上完整建表（25 张，含 P10 归档表、P11 Banner 表、P12 统计表与 P13 套餐/订阅表）；
+2. p2–p13 全部迁移脚本可重复执行且最终结构正确；
 3. 通知去重在真实唯一键下按团队隔离、同团队仍去重；
 4. 订阅设置 upsert 只保留一行；
 5. 关键唯一索引的列顺序与契约一致；
@@ -42,6 +42,9 @@ MIGRATIONS = (
     SQL_DIR / "migrate_p8_analysis_workspace.sql",
     SQL_DIR / "migrate_p9_analysis_comparisons.sql",
     SQL_DIR / "migrate_p10_log_archive.sql",
+    SQL_DIR / "migrate_p11_home_banners.sql",
+    SQL_DIR / "migrate_p12_banner_stats.sql",
+    SQL_DIR / "migrate_p13_billing.sql",
 )
 
 EXPECTED_TABLES = {
@@ -51,6 +54,8 @@ EXPECTED_TABLES = {
     "analysis_results", "analysis_findings", "analysis_comparisons", "audit_logs",
     "web_login_tickets", "notification_settings", "notification_logs",
     "scheduler_heartbeats", "audit_logs_archive", "notification_logs_archive",
+    "home_banners", "banner_daily_stats",
+    "plans", "workspace_subscriptions",
 }
 
 TEST_URL = os.environ.get("TEST_MYSQL_URL", "").strip()
@@ -165,6 +170,14 @@ def test_key_unique_indexes_match_contract(conn):
         "workspace_id", "user_id", "notify_type",
     ]
     assert _index_columns(conn, "scheduler_heartbeats", "uk_scheduler_job") == ["job_id"]
+    assert _index_columns(conn, "home_banners", "uk_home_banner_slot") == ["slot"]
+    assert _index_columns(conn, "banner_daily_stats", "uk_banner_stat_date") == [
+        "banner_id", "stat_date",
+    ]
+    assert _index_columns(conn, "plans", "uk_plans_code") == ["code"]
+    assert _index_columns(conn, "workspace_subscriptions", "uk_ws_subscription") == [
+        "workspace_id",
+    ]
 
 
 def test_analysis_tasks_scoped_by_workspace(conn):

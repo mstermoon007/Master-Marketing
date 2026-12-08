@@ -17,6 +17,8 @@ from typing import Callable
 from . import (
     analysis,
     audit,
+    banners,
+    billing,
     compare,
     entries,
     members,
@@ -43,6 +45,8 @@ _MODULES = {
     "workspaces": workspaces,
     "web": web,
     "notify": notify,
+    "banners": banners,
+    "billing": billing,
 }
 
 
@@ -123,6 +127,14 @@ _ROWS = (
     ("confirmWebLogin", "web", False, True, "小程序确认 Web 扫码登录"),
     ("getWorkspaceOverview", "web", True, False, "读取工作台总览"),
     ("listAuditLogs", "web", True, False, "读取审计日志"),
+    # ---- 首页 Banner 管理（P12）----
+    ("listHomeBanners", "banners", True, False, "读取首页 Banner 配置（管理端）"),
+    ("saveHomeBanner", "banners", True, True, "按位置保存首页 Banner"),
+    ("getBannerStats", "banners", True, False, "读取 Banner 曝光与点击统计"),
+    ("trackBannerEvent", "banners", False, True, "上报 Banner 曝光或点击"),
+    # ---- 套餐与席位（P13）----
+    ("getWorkspaceBilling", "billing", True, False, "读取空间套餐、席位用量与权益"),
+    ("saveWorkspaceBilling", "billing", True, True, "手动分配空间套餐、席位与到期时间"),
     # ---- 通知与监控 ----
     ("getSubscribeTemplates", "notify", False, False, "读取已配置的订阅模板 ID"),
     ("getNotificationSettings", "notify", True, False, "读取本人订阅设置"),

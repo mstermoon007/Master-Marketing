@@ -7,7 +7,7 @@ P4 起一个 openid 可属于多个工作空间与团队：
 - 同一团队内仍按 uk_members_team_user 保证唯一，重复加入返回已有成员。
 """
 from .. import db
-from ..services import org
+from ..services import billing, org
 from .common import (
     BusinessError,
     audit,
@@ -118,6 +118,7 @@ def join_team(conn, uid, p):
             return mine
         if mine.get("status") != "active" and not mine.get("left_at"):
             raise BusinessError("你已在团队名单中但处于停用状态，请联系管理员启用")
+        _assert_seat_available(conn, team, uid)
         # 主动退出后重新加入：复用原行，避免撞 uk_members_team_user
         db.update(conn, "members", mine["id"], {
             "status": "active", "left_at": None, "name": member_name,
@@ -127,6 +128,7 @@ def join_team(conn, uid, p):
         audit(conn, uid, team_code, "member_rejoin", "members", uid, {"name": member_name})
         return mine
 
+    _assert_seat_available(conn, team, uid)
     _ensure_space_member(conn, team, uid, member_name)
     member_id = db.insert(conn, "members", {
         "team_id": team_code,
@@ -141,6 +143,16 @@ def join_team(conn, uid, p):
     return {"id": member_id, "team_id": team_code, "user_id": uid,
             "name": member_name, "role": "member", "status": "active",
             "department_id": team.get("department_id"), "joined_at": now}
+
+
+def _assert_seat_available(conn, team, uid):
+    """加入团队前校验空间席位；已占席的用户与不限席位的套餐直接放行。"""
+    workspace_id = team.get("workspace_id")
+    if not workspace_id:
+        return
+    error = billing.seat_error(conn, workspace_id, uid)
+    if error:
+        raise BusinessError(error)
 
 
 def _ensure_space_member(conn, team, uid, member_name):

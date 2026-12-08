@@ -1,79 +1,217 @@
 <view class="intro">
-  <view class="banner" bindtap="goAuth" hover-class="promo-hover">
-    <view class="brand-row">
-      <view class="brand-text">
-        <view class="brand">MDY报数</view>
-        <view class="brand-sub">让团队日报更简单</view>
-      </view>
-      <view class="scan-btn" bindtap="scanPcQr" hover-class="promo-hover">
-        <view class="scan-icon"></view>
-        <text>扫一扫</text>
-      </view>
-    </view>
-  </view>
-
-  <view class="tools-wrapper">
-    <view class="tools">
-      <view class="tools-head" bindtap="goAuth" hover-class="promo-hover">
-        <view class="tools-title">团队日报工作台</view>
-        <view class="tools-tip">功能概览</view>
-      </view>
-      <view class="tools-grid">
-        <view class="tool-item" wx:for="{{quickEntries}}" wx:key="label" bindtap="goAuth" hover-class="promo-hover">
-          <view class="tool-icon tone-{{item.tone}}">{{item.glyph}}</view>
-          <view class="tool-label">{{item.label}}</view>
+  <block wx:if="{{viewState === 'guest'}}">
+    <view class="banner" bindtap="goAuth" hover-class="promo-hover">
+      <view class="brand-row">
+        <view class="brand-text">
+          <view class="brand">MDY报数</view>
+          <view class="brand-sub">让团队日报更简单</view>
+        </view>
+        <view class="scan-btn" bindtap="scanPcQr" hover-class="promo-hover">
+          <view class="scan-icon"></view>
+          <text>扫一扫</text>
         </view>
       </view>
     </view>
-  </view>
 
-  <view class="section">
-    <view class="section-head">
-      <view class="section-title">核心能力</view>
-      <view class="section-count">{{features.length}} 项</view>
-    </view>
-    <view class="feature-grid">
-      <view class="feature-card" wx:for="{{features}}" wx:key="title" bindtap="goAuth" hover-class="promo-hover">
-        <view class="feature-visual tone-{{item.tone}}">
-          <view class="feature-deco feature-deco-a"></view>
-          <view class="feature-deco feature-deco-b"></view>
-          <view class="feature-glyph">{{item.glyph}}</view>
+    <view class="tools-wrapper">
+      <view class="tools">
+        <view class="tools-head" bindtap="goAuth" hover-class="promo-hover">
+          <view class="tools-title">团队日报工作台</view>
+          <view class="tools-tip">功能概览</view>
         </view>
-        <view class="feature-label">{{item.title}}</view>
+        <view class="tools-grid">
+          <view class="tool-item" wx:for="{{quickEntries}}" wx:key="label" bindtap="goAuth" hover-class="promo-hover">
+            <view class="tool-icon tone-{{item.tone}}">{{item.glyph}}</view>
+            <view class="tool-label">{{item.label}}</view>
+          </view>
+        </view>
       </view>
     </view>
-  </view>
 
-  <view class="section">
-    <view class="section-head">
-      <view class="section-title">使用流程</view>
-      <view class="section-count">三步完成</view>
+    <view class="banner-section" wx:if="{{banners.length}}">
+      <swiper
+        class="home-banner"
+        indicator-dots="{{bannerMulti}}"
+        autoplay="{{bannerMulti}}"
+        circular="{{true}}"
+        indicator-color="rgba(255,255,255,0.45)"
+        indicator-active-color="#ffffff"
+        interval="{{5000}}"
+        duration="{{400}}"
+      >
+        <swiper-item wx:for="{{banners}}" wx:key="id">
+          <view class="banner-item tone-{{item.tone}}" bindtap="onBannerTap" data-index="{{index}}">
+            <view class="banner-copy">
+              <view class="banner-title">{{item.title}}</view>
+              <view class="banner-desc">{{item.description}}</view>
+            </view>
+            <image wx:if="{{item.image_url}}" class="banner-image" src="{{item.image_url}}" mode="aspectFill" />
+            <text wx:if="{{item.is_ad}}" class="banner-ad">广告</text>
+          </view>
+        </swiper-item>
+      </swiper>
     </view>
-    <view class="flow-row">
-      <view class="flow-item" wx:for="{{steps}}" wx:key="step" bindtap="goAuth" hover-class="promo-hover">
-        <view class="flow-no">{{item.step}}</view>
-        <view class="flow-text">{{item.text}}</view>
+
+    <view class="section">
+      <view class="section-head">
+        <view class="section-title">核心能力</view>
+        <view class="section-count">{{features.length}} 项</view>
+      </view>
+      <view class="feature-grid">
+        <view class="feature-card" wx:for="{{features}}" wx:key="title" bindtap="goAuth" hover-class="promo-hover">
+          <view class="feature-visual tone-{{item.tone}}">
+            <view class="feature-deco feature-deco-a"></view>
+            <view class="feature-deco feature-deco-b"></view>
+            <view class="feature-glyph">{{item.glyph}}</view>
+          </view>
+          <view class="feature-label">{{item.title}}</view>
+        </view>
       </view>
     </view>
-  </view>
 
-  <swiper
-    class="show-swiper"
-    indicator-dots="{{true}}"
-    autoplay="{{true}}"
-    circular="{{true}}"
-    indicator-color="rgba(255,255,255,0.45)"
-    indicator-active-color="#ffffff"
-    interval="{{4200}}"
-    duration="{{400}}"
-  >
-    <swiper-item wx:for="{{slides}}" wx:key="title">
-      <view class="slide tone-{{item.tone}}" bindtap="goAuth" hover-class="promo-hover">
-        <view class="slide-title">{{item.title}}</view>
-        <view class="slide-desc">{{item.desc}}</view>
+    <view class="section">
+      <view class="section-head">
+        <view class="section-title">使用流程</view>
+        <view class="section-count">三步完成</view>
       </view>
-    </swiper-item>
-  </swiper>
+      <view class="flow-row">
+        <view class="flow-item" wx:for="{{steps}}" wx:key="step" bindtap="goAuth" hover-class="promo-hover">
+          <view class="flow-no">{{item.step}}</view>
+          <view class="flow-text">{{item.text}}</view>
+        </view>
+      </view>
+    </view>
 
-  <view class="divider">更多内容敬请期待</view>
+    <view class="divider">更多内容敬请期待</view>
+  </block>
+
+  <block wx:elif="{{viewState === 'loading'}}">
+    <view class="home-wrap">
+      <view class="card home-loading">正在加载今日数据…</view>
+    </view>
+  </block>
+
+  <block wx:elif="{{viewState === 'error'}}">
+    <view class="home-wrap">
+      <view class="card">
+        <view class="home-title">加载失败</view>
+        <view class="home-sub">{{errorText}}</view>
+        <button class="btn-primary home-main-btn" bindtap="retryLoad">重新加载</button>
+      </view>
+    </view>
+  </block>
+
+  <block wx:elif="{{viewState === 'noteam'}}">
+    <view class="home-wrap">
+      <view class="card">
+        <view class="home-title">还没有加入团队</view>
+        <view class="home-sub">{{workspaceName ? workspaceName + ' · ' : ''}}创建工作空间或使用邀请码加入已有团队后，即可开始每日填报。</view>
+        <button class="btn-primary home-main-btn" bindtap="onNavTap" data-url="/pages/team/team">创建 / 加入团队</button>
+      </view>
+    </view>
+  </block>
+
+  <block wx:else>
+    <view class="home-wrap">
+      <view wx:if="{{errorText}}" class="home-alert">{{errorText}}</view>
+
+      <view class="card">
+        <view class="home-head">
+          <view class="home-head-text">
+            <view class="home-title">{{teamName}}</view>
+            <view class="home-sub">{{workspaceName ? workspaceName + ' · ' : ''}}{{todayText}}</view>
+          </view>
+          <text class="tag {{viewState === 'manager' ? 'tag-brand' : 'tag-gray'}}">{{viewState === 'manager' ? '管理' : '成员'}}</text>
+        </view>
+
+        <block wx:if="{{viewState === 'member'}}">
+          <view class="status-box">
+            <view class="status-line">
+              <text class="status-label">今日填报</text>
+              <text class="tag tag-{{entryStatusTone}}">{{entryStatusText}}</text>
+            </view>
+            <view class="home-sub" wx:if="{{templateName}}">{{templateName}}</view>
+            <view class="home-sub" wx:if="{{!hasTemplate}}">当前没有生效模板，请联系管理员发布</view>
+          </view>
+
+          <button
+            wx:if="{{canWrite}}"
+            class="btn-primary home-main-btn"
+            bindtap="onNavTap"
+            data-url="/pages/report/report"
+          >{{reportCtaText}}</button>
+          <view wx:else class="home-tip">当前为只读成员，仅可查看记录与统计，不能提交填报。</view>
+
+          <view class="quick-row">
+            <view class="quick-item" bindtap="onNavTap" data-url="/pages/records/records" data-tab="1">历史记录</view>
+            <view class="quick-item" bindtap="onNavTap" data-url="/pages/stats/stats">我的统计</view>
+            <view class="quick-item" bindtap="onNavTap" data-url="/pages/notification-settings/notification-settings">通知设置</view>
+          </view>
+        </block>
+
+        <block wx:else>
+          <block wx:if="{{hasTemplate}}">
+            <view class="metrics">
+              <view class="metric">
+                <text class="metric-num">{{expectedCount}}</text>
+                <text class="metric-label">应提交</text>
+              </view>
+              <view class="metric">
+                <text class="metric-num metric-ok">{{submittedCount}}</text>
+                <text class="metric-label">已提交</text>
+              </view>
+              <view class="metric">
+                <text class="metric-num metric-ok">{{rateText}}</text>
+                <text class="metric-label">提交率</text>
+              </view>
+              <view class="metric">
+                <text class="metric-num metric-warn">{{missingCount}}</text>
+                <text class="metric-label">未提交</text>
+              </view>
+            </view>
+            <view class="rate-track">
+              <view class="rate-fill" style="width: {{ratePercent}}%"></view>
+            </view>
+            <view class="home-sub" wx:if="{{taskTitle}}">统计口径：{{taskTitle}}</view>
+          </block>
+          <view wx:else class="home-tip">当前没有生效模板，请先到模板管理发布。</view>
+
+          <button class="btn-primary home-main-btn" bindtap="onNavTap" data-url="/pages/admin/dashboard/dashboard">进入今日看板</button>
+
+          <view class="quick-grid">
+            <view class="quick-cell" bindtap="onNavTap" data-url="/pages/admin/tasks/tasks">填报任务</view>
+            <view class="quick-cell" bindtap="onNavTap" data-url="/pages/admin/templates/templates">模板管理</view>
+            <view class="quick-cell" bindtap="onNavTap" data-url="/pages/admin/reports/reports">报表中心</view>
+            <view class="quick-cell" bindtap="onNavTap" data-url="/pages/admin/analysis/analysis">数据分析</view>
+          </view>
+
+          <view class="home-link" bindtap="onNavTap" data-url="/pages/report/report">查看 / 填写我的今日成果 ›</view>
+        </block>
+      </view>
+
+      <view class="banner-section banner-in-home" wx:if="{{banners.length}}">
+        <swiper
+          class="home-banner"
+          indicator-dots="{{bannerMulti}}"
+          autoplay="{{bannerMulti}}"
+          circular="{{true}}"
+          indicator-color="rgba(255,255,255,0.45)"
+          indicator-active-color="#ffffff"
+          interval="{{5000}}"
+          duration="{{400}}"
+        >
+          <swiper-item wx:for="{{banners}}" wx:key="id">
+            <view class="banner-item tone-{{item.tone}}" bindtap="onBannerTap" data-index="{{index}}">
+              <view class="banner-copy">
+                <view class="banner-title">{{item.title}}</view>
+                <view class="banner-desc">{{item.description}}</view>
+              </view>
+              <image wx:if="{{item.image_url}}" class="banner-image" src="{{item.image_url}}" mode="aspectFill" />
+              <text wx:if="{{item.is_ad}}" class="banner-ad">广告</text>
+            </view>
+          </swiper-item>
+        </swiper>
+      </view>
+    </view>
+  </block>
 </view>

@@ -40,6 +40,10 @@ JSON_COLUMNS: Dict[str, List[str]] = {
     "notification_settings": [],
     "notification_logs": ["payload"],
     "scheduler_heartbeats": [],
+    "home_banners": [],
+    "banner_daily_stats": [],
+    "plans": ["features"],
+    "workspace_subscriptions": [],
 }
 
 

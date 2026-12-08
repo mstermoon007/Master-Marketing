@@ -50,10 +50,12 @@ def test_web_whitelist_covers_member_and_analysis_management():
     for name in ("listMembers", "updateMember", "removeMember",
                  "runAnalysis", "retryAnalysisTask",
                  "runAnalysisCompare", "getAnalysisCompare", "listAnalysisComparisons",
-                 "diffTemplateVersions", "getTemplateFieldDictionary"):
+                 "diffTemplateVersions", "getTemplateFieldDictionary",
+                 "listHomeBanners", "saveHomeBanner", "getBannerStats",
+                 "getWorkspaceBilling", "saveWorkspaceBilling"):
         assert name in WEB_ACTIONS, name
     for name in ("saveEntry", "getMyEntry", "listMyEntries", "log",
-                 "confirmWebLogin", "getMyStats"):
+                 "confirmWebLogin", "getMyStats", "trackBannerEvent"):
         assert name not in WEB_ACTIONS, name
 
 

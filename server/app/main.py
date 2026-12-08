@@ -11,6 +11,8 @@ P5 新增：
   POST /auth/web/refresh         -> 续期 Web 令牌
   POST /api/export/entries       -> 导出 Excel（小程序或 Web 令牌均可）
   POST /api/export/report        -> 导出团队周期/个人统计/空间排行/横向对比报表
+  GET  /marketing/home-banners   -> 首页 3 图 Banner（公开只读，无需登录）
+  POST /marketing/banner-events  -> Banner 曝光/点击匿名上报（失败静默）
 """
 import logging
 import re
@@ -27,6 +29,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import auth, config, db, security
 from .handlers import MINI_ONLY_ACTIONS, WEB_ACTIONS, BusinessError, dispatch, web
+from .services import home_banners as home_banner_service
 from .services import scheduler, wechat
 
 logger = logging.getLogger("jinribao")
@@ -92,6 +95,27 @@ async def unhandled_error(request: Request, _exc: Exception) -> JSONResponse:
 @app.get("/health")
 def health() -> Dict[str, Any]:
     return {"ok": True, "service": "jinribao", "version": APP_VERSION}
+
+
+@app.get("/marketing/home-banners")
+def home_banners() -> JSONResponse:
+    """首页 Banner 公开只读接口：未登录也能读取，仅返回启用中的 3 条。"""
+    with db.connection() as conn:
+        banners = home_banner_service.list_public_banners(conn)
+    return JSONResponse({"ok": True, "data": {"banners": banners}})
+
+
+@app.post("/marketing/banner-events")
+def banner_events(body: Dict[str, Any]) -> JSONResponse:
+    """Banner 曝光/点击匿名上报：任何异常都静默，绝不影响小程序交互。"""
+    try:
+        with db.connection() as conn:
+            tracked = home_banner_service.record_event(
+                conn, body.get("bannerId"), body.get("event"))
+    except Exception:
+        logger.exception("banner event failed")
+        tracked = False
+    return JSONResponse({"ok": True, "data": {"tracked": bool(tracked)}})
 
 
 def _json(data: Any, status: int = 200) -> JSONResponse:

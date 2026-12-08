@@ -388,3 +388,76 @@ CREATE TABLE IF NOT EXISTS `scheduler_heartbeats` (
   UNIQUE KEY `uk_scheduler_job` (`job_id`),
   KEY `idx_scheduler_updated` (`updated_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 首页 Banner（P11）：固定 3 个位置，用于广告或项目推介；公开接口只读启用中的配置
+CREATE TABLE IF NOT EXISTS `home_banners` (
+  `id`          CHAR(24)     NOT NULL,
+  `slot`        TINYINT      NOT NULL COMMENT '固定位置 1..3',
+  `title`       VARCHAR(64)  NOT NULL,
+  `description` VARCHAR(255) NULL,
+  `image_url`   VARCHAR(512) NULL COMMENT 'HTTPS 图片地址；为空时前端用渐变兜底卡',
+  `link_type`   VARCHAR(16)  NOT NULL DEFAULT 'none' COMMENT 'none|page|web|contact',
+  `link_value`  VARCHAR(512) NULL,
+  `sort`        INT          NOT NULL DEFAULT 0,
+  `status`      VARCHAR(16)  NOT NULL DEFAULT 'active' COMMENT 'active|inactive',
+  `is_ad`       TINYINT(1)   NOT NULL DEFAULT 0 COMMENT '是否商业广告，前端展示「广告」角标',
+  `start_at`    VARCHAR(32)  NULL COMMENT 'ISO8601 UTC，空表示立即生效',
+  `end_at`      VARCHAR(32)  NULL COMMENT 'ISO8601 UTC，空表示长期有效',
+  `created_by`  VARCHAR(128) NULL,
+  `created_at`  VARCHAR(32)  NOT NULL,
+  `updated_at`  VARCHAR(32)  NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_home_banner_slot` (`slot`),
+  KEY `idx_home_banner_status_sort` (`status`, `sort`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 首页 Banner 每日统计（P12）：曝光/点击按「Banner + 业务日期」累加，不存任何用户标识
+CREATE TABLE IF NOT EXISTS `banner_daily_stats` (
+  `id`          CHAR(24)    NOT NULL,
+  `banner_id`   CHAR(24)    NOT NULL,
+  `stat_date`   CHAR(10)    NOT NULL COMMENT '业务日期 YYYY-MM-DD（东八区）',
+  `impressions` INT         NOT NULL DEFAULT 0 COMMENT '曝光次数',
+  `clicks`      INT         NOT NULL DEFAULT 0 COMMENT '点击次数',
+  `created_at`  VARCHAR(32) NOT NULL,
+  `updated_at`  VARCHAR(32) NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_banner_stat_date` (`banner_id`, `stat_date`),
+  KEY `idx_banner_stat_date` (`stat_date`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 套餐目录（P13）：code 唯一；seat_limit 为空表示不限席位
+CREATE TABLE IF NOT EXISTS `plans` (
+  `id`          CHAR(24)      NOT NULL,
+  `code`        VARCHAR(32)   NOT NULL COMMENT '套餐编码，如 legacy/free/pro/enterprise',
+  `name`        VARCHAR(64)   NOT NULL,
+  `seat_limit`  INT           NULL COMMENT '默认席位上限；NULL 表示不限',
+  `features`    JSON          NULL COMMENT '权益编码数组',
+  `price_month` DECIMAL(10,2) NOT NULL DEFAULT 0.00 COMMENT '月费（元），线下签约展示用',
+  `status`      VARCHAR(16)   NOT NULL DEFAULT 'active' COMMENT 'active|inactive',
+  `sort`        INT           NOT NULL DEFAULT 0,
+  `created_at`  VARCHAR(32)   NOT NULL,
+  `updated_at`  VARCHAR(32)   NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_plans_code` (`code`),
+  KEY `idx_plans_status_sort` (`status`, `sort`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+-- 空间订阅（P13）：一个工作空间一条；无记录时服务层回退 free
+CREATE TABLE IF NOT EXISTS `workspace_subscriptions` (
+  `id`            CHAR(24)     NOT NULL,
+  `workspace_id`  CHAR(24)     NOT NULL,
+  `plan_code`     VARCHAR(32)  NOT NULL,
+  `status`        VARCHAR(16)  NOT NULL DEFAULT 'active' COMMENT 'active|trial|expired|suspended',
+  `seat_limit`    INT          NULL COMMENT '覆盖套餐默认席位上限；NULL 表示沿用套餐',
+  `started_at`    VARCHAR(32)  NOT NULL,
+  `expires_at`    VARCHAR(32)  NULL COMMENT 'ISO8601 UTC，空表示长期有效',
+  `trial_ends_at` VARCHAR(32)  NULL COMMENT '试用状态结束时间',
+  `source`        VARCHAR(16)  NOT NULL DEFAULT 'manual' COMMENT 'offline|manual|trial',
+  `note`          VARCHAR(255) NULL,
+  `created_by`    VARCHAR(128) NULL,
+  `created_at`    VARCHAR(32)  NOT NULL,
+  `updated_at`    VARCHAR(32)  NOT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uk_ws_subscription` (`workspace_id`),
+  KEY `idx_ws_subscription_plan` (`plan_code`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

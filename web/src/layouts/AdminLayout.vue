@@ -17,6 +17,8 @@ const menus = [
   { path: '/tasks', label: '填报任务' },
   { path: '/data', label: '数据中心' },
   { path: '/reports', label: '报表中心' },
+  { path: '/banners', label: '首页 Banner' },
+  { path: '/billing', label: '套餐与席位' },
   { path: '/analysis', label: '分析结果' },
   { path: '/notifications', label: '通知记录' },
   { path: '/audit', label: '操作审计' },

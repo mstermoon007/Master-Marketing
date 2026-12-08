@@ -94,4 +94,68 @@ async function callLogin(code) {
   return request('/auth/login', { code: code }, false)
 }
 
-module.exports = { callApi, callLogin, getToken, setToken, clearToken, onUnauthorized }
+// 公开只读 GET：首页 Banner 等未登录内容，不带 token，不触发 401 清理
+function getPublic(path) {
+  return new Promise(function (resolve, reject) {
+    if (config.IS_PLACEHOLDER) {
+      reject(new Error('服务端地址尚未配置，请修改 utils/config.js 的 RELEASE_BASE / DEV_BASE'))
+      return
+    }
+    wx.request({
+      url: config.BASE_URL + path,
+      method: 'GET',
+      header: { 'content-type': 'application/json' },
+      timeout: config.REQUEST_TIMEOUT,
+      success: function (res) {
+        const r = res && res.data
+        if (res.statusCode < 200 || res.statusCode >= 300 || !r || r.ok === false) {
+          reject(new Error((r && r.message) || '网络异常，请重试'))
+          return
+        }
+        resolve(r.data)
+      },
+      fail: function () {
+        reject(new Error('网络连接失败，请检查网络后重试'))
+      },
+    })
+  })
+}
+
+// 公开埋点 POST：匿名上报，失败由调用方静默处理
+function postPublic(path, data) {
+  return new Promise(function (resolve, reject) {
+    if (config.IS_PLACEHOLDER) {
+      reject(new Error('服务端地址尚未配置，请修改 utils/config.js 的 RELEASE_BASE / DEV_BASE'))
+      return
+    }
+    wx.request({
+      url: config.BASE_URL + path,
+      method: 'POST',
+      data: data || {},
+      header: { 'content-type': 'application/json' },
+      timeout: config.REQUEST_TIMEOUT,
+      success: function (res) {
+        const r = res && res.data
+        if (res.statusCode < 200 || res.statusCode >= 300 || !r || r.ok === false) {
+          reject(new Error((r && r.message) || '网络异常，请重试'))
+          return
+        }
+        resolve(r.data)
+      },
+      fail: function () {
+        reject(new Error('网络连接失败，请检查网络后重试'))
+      },
+    })
+  })
+}
+
+module.exports = {
+  callApi,
+  callLogin,
+  getPublic,
+  postPublic,
+  getToken,
+  setToken,
+  clearToken,
+  onUnauthorized,
+}

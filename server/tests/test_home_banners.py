@@ -1,0 +1,55 @@
+"""首页 3 图 Banner：公开接口契约与服务层字段裁剪。"""
+from fastapi.testclient import TestClient
+
+from app import main
+from app.services import home_banners
+
+client = TestClient(main.app)
+
+
+class _FakeConn:
+    def __enter__(self):
+        return object()
+
+    def __exit__(self, *_args):
+        return False
+
+
+def test_public_endpoint_is_readable_without_login(monkeypatch):
+    rows = [{
+        "id": "a" * 24, "slot": 1, "title": "快速填报", "description": "说明",
+        "image_url": None, "link_type": "page", "link_value": "/pages/report/report",
+        "is_ad": 0,
+    }]
+    monkeypatch.setattr(main.db, "connection", lambda: _FakeConn())
+    monkeypatch.setattr(home_banners, "list_public_banners", lambda _conn: rows)
+
+    resp = client.get("/marketing/home-banners")
+
+    assert resp.status_code == 200
+    assert resp.json() == {"ok": True, "data": {"banners": rows}}
+
+
+def test_service_only_returns_public_fields_and_caps_at_three(monkeypatch):
+    captured = {}
+
+    def fake_query(_conn, sql, args):
+        captured["sql"] = sql
+        captured["args"] = args
+        return [{
+            "id": "b" * 24, "slot": 1, "title": "广告位", "description": "说明",
+            "image_url": "https://api.example.com/banner.png", "link_type": "none",
+            "link_value": None, "is_ad": 1, "created_by": "openid-secret",
+        }]
+
+    monkeypatch.setattr(home_banners.db, "query", fake_query)
+    rows = home_banners.list_public_banners(object(), now="2026-12-08T00:00:00.000Z", limit=9)
+
+    assert rows == [{
+        "id": "b" * 24, "slot": 1, "title": "广告位", "description": "说明",
+        "image_url": "https://api.example.com/banner.png", "link_type": "none",
+        "link_value": None, "is_ad": 1,
+    }]
+    assert captured["args"][2] == 3
+    assert "`status` = 'active'" in captured["sql"]
+    assert "`start_at`" in captured["sql"] and "`end_at`" in captured["sql"]

@@ -1,9 +1,13 @@
 const route = require('../../utils/route')
 const session = require('../../utils/session')
+const store = require('../../utils/store')
+const dateUtil = require('../../utils/date')
+const banners = require('../../utils/banners')
 
 // PC 管理端登录二维码（小程序码）携带 32 位 hex ticket，兼容 scene=/ticket= 参数与纯 ticket 文本
 const TICKET_RE = /(?:scene|ticket)=([0-9a-fA-F]{32})/
 const RAW_TICKET_RE = /^[0-9a-fA-F]{32}$/
+const TAB_PAGES = ['/pages/index/index', '/pages/records/records', '/pages/profile/profile']
 
 function extractTicket(text) {
   if (!text) return ''
@@ -21,6 +25,30 @@ function extractTicket(text) {
 
 Page({
   data: {
+    // guest | loading | member | manager | noteam | error
+    viewState: 'guest',
+    errorText: '',
+    todayText: '',
+    workspaceName: '',
+    teamName: '',
+    // 成员态
+    canWrite: true,
+    entryStatus: '', // submitted | draft | none
+    entryStatusText: '',
+    entryStatusTone: 'gray',
+    hasTemplate: true,
+    templateName: '',
+    reportCtaText: '去填写今日成果',
+    // 管理态
+    expectedCount: 0,
+    submittedCount: 0,
+    missingCount: 0,
+    rateText: '0%',
+    ratePercent: 0,
+    taskTitle: '',
+    // 未登录营销内容
+    banners: [],
+    bannerMulti: false,
     features: [
       { title: '快速填报', glyph: '报', tone: 'report' },
       { title: '模板下发', glyph: '模', tone: 'template' },
@@ -44,26 +72,13 @@ Page({
       { step: '2', text: '创建或加入团队' },
       { step: '3', text: '开始每日填报' },
     ],
-    slides: [
-      {
-        title: '快速填报',
-        desc: '按模板填写当日成果，草稿自动保存，支持近 31 天补录。',
-        tone: 'report',
-      },
-      {
-        title: '进度看板',
-        desc: '提交进度一目了然，管理层可快速定位未提交成员。',
-        tone: 'board',
-      },
-      {
-        title: '数据分析',
-        desc: '指标与规则自动计算，输出结构化分析结果。',
-        tone: 'data',
-      },
-    ],
   },
 
   onLoad: function (options) {
+    // 首帧先用缓存或兜底内容，避免 Banner 位等待网络时空白
+    const initialBanners = banners.cachedOrFallback()
+    this.setData({ banners: initialBanners, bannerMulti: initialBanners.length > 1 })
+    banners.trackImpressions(initialBanners)
     // 分享卡片落地：记录邀请码，登录后进入「加入团队」自动预填
     const invite = options && options.invite ? String(options.invite).trim().toUpperCase() : ''
     if (invite) {
@@ -75,10 +90,179 @@ Page({
   onShow: function () {
     const app = getApp()
     if (app && typeof app.syncTabBar === 'function') app.syncTabBar(0)
-    // 已登录用户预加载身份：分享时需要区分团队创建者，未加载时按普通主页处理
-    if (!session.hasSession()) return
-    if (app && app.globalData && app.globalData.loaded) return
-    session.loadContext().catch(function () {})
+    this.refreshBanners()
+    this.resolveHome()
+  },
+
+  // Banner 刷新失败时保留缓存/兜底内容，不影响首页主流程
+  refreshBanners: async function () {
+    const seq = (this._bannerSeq || 0) + 1
+    this._bannerSeq = seq
+    try {
+      const list = await banners.load()
+      if (seq !== this._bannerSeq) return
+      this.setData({ banners: list, bannerMulti: list.length > 1 })
+      banners.trackImpressions(list)
+    } catch (e) {
+      // banners 工具已做兜底，这里只防御未预期异常
+    }
+  },
+
+  onBannerTap: function (e) {
+    const index = Number(e.currentTarget.dataset.index)
+    const item = this.data.banners[index]
+    if (!item) return
+    banners.trackClick(item)
+    const type = item.link_type
+    const value = item.link_value
+    if (!value || type === 'none') return
+    if (type !== 'page') {
+      wx.showToast({ title: '该内容暂不可用', icon: 'none' })
+      return
+    }
+    if (!session.hasSession()) {
+      route.goHomeByRole()
+      return
+    }
+    if (TAB_PAGES.indexOf(value) >= 0) {
+      wx.switchTab({ url: value })
+    } else {
+      wx.navigateTo({ url: value })
+    }
+  },
+
+  // 首页三态分流：未登录看介绍页，成员看今日填报，管理者看今日看板。
+  resolveHome: async function () {
+    if (!session.hasSession()) {
+      this.setData({ viewState: 'guest', errorText: '' })
+      return
+    }
+    const seq = (this._seq || 0) + 1
+    this._seq = seq
+    const previous = this.data.viewState
+    const keepView = previous === 'member' || previous === 'manager' || previous === 'noteam'
+    if (!keepView) this.setData({ viewState: 'loading', errorText: '' })
+    try {
+      const ctx = await session.loadContext()
+      if (seq !== this._seq) return
+      if (!ctx.uid) {
+        this.setData({ viewState: 'guest', errorText: '' })
+        return
+      }
+      if (!ctx.member || !ctx.team) {
+        this.setData({
+          viewState: 'noteam',
+          errorText: '',
+          workspaceName: (ctx.workspace && ctx.workspace.name) || '',
+        })
+        return
+      }
+      const base = {
+        todayText: dateUtil.today(),
+        workspaceName: (ctx.workspace && ctx.workspace.name) || '',
+        teamName: ctx.team.name || '',
+      }
+      if (session.isManager(ctx.member)) {
+        await this.loadManagerHome(ctx, base, seq)
+      } else {
+        await this.loadMemberHome(ctx, base, seq)
+      }
+    } catch (e) {
+      if (seq !== this._seq) return
+      if (!session.hasSession()) {
+        this.setData({ viewState: 'guest', errorText: '' })
+        return
+      }
+      this.setData({
+        viewState: keepView ? previous : 'error',
+        errorText: (e && e.message) || '加载失败，请重试',
+      })
+    }
+  },
+
+  loadMemberHome: async function (ctx, base, seq) {
+    const teamId = ctx.team.team_id
+    const today = base.todayText
+    const member = ctx.member
+    const role = member.effective_role || member.role
+    const canWrite = role !== 'viewer'
+
+    const template = await store.getActiveTemplate(teamId, member)
+    const entry = template ? await store.getMyEntry(teamId, today) : null
+    if (seq !== this._seq) return
+
+    let entryStatus = 'none'
+    if (entry && entry.status === 'submitted') entryStatus = 'submitted'
+    else if (entry && entry.status === 'draft') entryStatus = 'draft'
+
+    let entryStatusText = '今日未提交'
+    let entryStatusTone = 'warn'
+    let reportCtaText = '去填写今日成果'
+    if (entryStatus === 'submitted') {
+      entryStatusText = '今日已提交'
+      entryStatusTone = 'ok'
+      reportCtaText = '查看 / 修改今日填报'
+    } else if (entryStatus === 'draft') {
+      entryStatusText = '草稿待提交'
+      reportCtaText = '继续填写草稿'
+    } else if (!template) {
+      entryStatusText = '暂无生效模板'
+      entryStatusTone = 'gray'
+      reportCtaText = '查看填报页'
+    }
+
+    this.setData(Object.assign({}, base, {
+      viewState: 'member',
+      errorText: '',
+      canWrite: canWrite,
+      hasTemplate: !!template,
+      templateName: template ? template.name : '',
+      entryStatus: canWrite ? entryStatus : 'none',
+      entryStatusText: canWrite ? entryStatusText : '只读成员',
+      entryStatusTone: canWrite ? entryStatusTone : 'gray',
+      reportCtaText: reportCtaText,
+    }))
+  },
+
+  loadManagerHome: async function (ctx, base, seq) {
+    // 应提交口径由服务端统一计算，与今日看板同源
+    const status = await store.getReportTaskStatus({
+      teamId: ctx.team.team_id,
+      date: base.todayText,
+    })
+    if (seq !== this._seq) return
+    this.setData(Object.assign({}, base, {
+      viewState: 'manager',
+      errorText: '',
+      hasTemplate: !!status.hasTemplate,
+      expectedCount: status.expectedCount || 0,
+      submittedCount: status.submittedCount || 0,
+      missingCount: (status.missing || []).length,
+      rateText: status.rateText || '0%',
+      ratePercent: status.rate || 0,
+      taskTitle: status.task ? status.task.title : (status.templateName || ''),
+    }))
+  },
+
+  retryLoad: function () {
+    this.resolveHome()
+  },
+
+  // 统一页面跳转：data-tab 存在时走 switchTab，否则 navigateTo
+  onNavTap: function (e) {
+    const dataset = (e && e.currentTarget && e.currentTarget.dataset) || {}
+    const url = dataset.url
+    if (!url) return
+    if (dataset.tab) {
+      wx.switchTab({ url: url })
+    } else {
+      wx.navigateTo({ url: url })
+    }
+  },
+
+  // 未登录营销内容的主入口：按登录状态分流
+  goAuth: function () {
+    route.goHomeByRole()
   },
 
   // 仅团队创建者分享时带邀请码；未登录 / 非创建者统一分享小程序主页
@@ -98,10 +282,6 @@ Page({
       title: 'MDY报数 · 团队日报',
       path: '/pages/index/index' + invite,
     }
-  },
-
-  goAuth: function () {
-    route.goHomeByRole()
   },
 
   // 扫一扫：识别 PC 管理端登录二维码，进入网页端登录确认页
