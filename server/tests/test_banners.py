@@ -98,9 +98,19 @@ def test_save_rejects_unsupported_link_types(monkeypatch, link_type, link_value)
     monkeypatch.setattr(
         home_banners, "save_banner",
         lambda *a: pytest.fail("不支持的跳转类型不应写入数据库"))
-    with pytest.raises(BusinessError, match="跳转类型不合法"):
+    with pytest.raises(BusinessError, match="跳转类型仅支持 none 或 page"):
         banners.save_home_banner(
             None, "openid-owner", _payload(link_type=link_type, link_value=link_value))
+
+
+def test_save_rejects_page_link_without_value(monkeypatch):
+    with pytest.raises(BusinessError, match="/pages/"):
+        _save(monkeypatch, _payload(link_type="page", link_value=""))
+
+
+def test_save_contract_limits_link_type_to_none_and_page():
+    """契约固化：跳转类型仅 none/page，防止文档与实现再次漂移。"""
+    assert home_banners.LINK_TYPES == ("none", "page")
 
 
 def test_save_accepts_page_link(monkeypatch):

@@ -31,6 +31,28 @@ def test_public_endpoint_is_readable_without_login(monkeypatch):
     assert resp.json() == {"ok": True, "data": {"banners": rows}}
 
 
+def test_public_endpoint_contract_shape(monkeypatch):
+    """契约固化：响应体为 data.banners（不是 data 数组），公开字段不含运营字段。"""
+    rows = [{
+        "id": "a" * 24, "slot": 1, "title": "快速填报", "description": "说明",
+        "image_url": None, "link_type": "page", "link_value": "/pages/report/report",
+        "is_ad": 0,
+    }]
+    monkeypatch.setattr(main.db, "connection", lambda: _FakeConn())
+    monkeypatch.setattr(home_banners, "list_public_banners", lambda _conn: rows)
+
+    body = client.get("/marketing/home-banners").json()
+
+    assert set(body) == {"ok", "data"}
+    assert set(body["data"]) == {"banners"}
+    assert body["data"]["banners"] == rows
+
+
+def test_link_type_contract_is_none_or_page():
+    """契约固化：跳转类型仅 none/page，web/contact 未实现。"""
+    assert home_banners.LINK_TYPES == ("none", "page")
+
+
 def test_service_only_returns_public_fields_and_caps_at_three(monkeypatch):
     captured = {}
 

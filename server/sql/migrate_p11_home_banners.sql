@@ -25,7 +25,7 @@ CREATE TABLE IF NOT EXISTS `home_banners` (
   `title`       VARCHAR(64)  NOT NULL,
   `description` VARCHAR(255) NULL,
   `image_url`   VARCHAR(512) NULL COMMENT 'HTTPS 图片地址；为空时前端用渐变兜底卡',
-  `link_type`   VARCHAR(16)  NOT NULL DEFAULT 'none' COMMENT 'none|page|web|contact',
+  `link_type`   VARCHAR(16)  NOT NULL DEFAULT 'none' COMMENT 'none|page',
   `link_value`  VARCHAR(512) NULL,
   `sort`        INT          NOT NULL DEFAULT 0,
   `status`      VARCHAR(16)  NOT NULL DEFAULT 'active' COMMENT 'active|inactive',

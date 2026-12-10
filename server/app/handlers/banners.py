@@ -66,7 +66,8 @@ def _clean_banner(payload):
 
     link_type = str(payload.get("link_type") or "none").strip()
     if link_type not in home_banners.LINK_TYPES:
-        raise BusinessError("跳转类型不合法")
+        # 当前契约仅 none/page；web/contact 等历史类型明确拒绝，避免静默落库
+        raise BusinessError("跳转类型仅支持 none 或 page")
     link_value = _text(payload.get("link_value"), "跳转值", 512) or None
     if link_type == "page":
         if not link_value or not _PAGE_RE.fullmatch(link_value):
