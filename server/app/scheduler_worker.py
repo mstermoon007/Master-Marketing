@@ -18,16 +18,18 @@ import sys
 import threading
 
 from apscheduler.schedulers.blocking import BlockingScheduler
-from apscheduler.triggers.cron import CronTrigger
 from apscheduler.triggers.interval import IntervalTrigger
 
 from . import config
 from .services import billing, billing_orders, notify
 from .services.scheduler import (
     DB_WAIT_TIMEOUT_SECONDS,
+    CronJobSpec,
     add_heartbeat_job,
     add_retention_job,
-    parse_hm,
+    hm_to_cron,
+    register_cron_job,
+    validate_job_timezones,
     wait_for_db,
     with_conn,
 )
@@ -43,28 +45,24 @@ _JOB_DEFAULTS = {
 
 def _build_scheduler() -> BlockingScheduler:
     """构建阻塞式调度器；作业定义与 services/scheduler.py 保持一致。"""
-    daily_hour, daily_minute = parse_hm(config.DAILY_REMIND_TIME, "09:00")
-    missing_hour, missing_minute = parse_hm(config.MISSING_REMIND_TIME, "20:00")
-    sub_hour, sub_minute = parse_hm(config.SUBSCRIPTION_REMIND_TIME, "10:00")
-
     sched = BlockingScheduler(
         timezone=config.SCHEDULER_TZ,
         job_defaults=_JOB_DEFAULTS,
     )
-    sched.add_job(
-        with_conn(notify.run_daily_reminders, job_id="p6_daily_remind"),
-        CronTrigger(hour=daily_hour, minute=daily_minute),
-        id="p6_daily_remind",
+    register_cron_job(sched, CronJobSpec(
+        job_id="p6_daily_remind",
         name="每日填报提醒",
-        replace_existing=True,
-    )
-    sched.add_job(
-        with_conn(notify.run_missing_reminders, job_id="p6_missing_remind"),
-        CronTrigger(hour=missing_hour, minute=missing_minute),
-        id="p6_missing_remind",
+        cron=hm_to_cron(config.DAILY_REMIND_TIME, "09:00"),
+        func=notify.run_daily_reminders,
+        heartbeat_key="p6_daily_remind",
+    ))
+    register_cron_job(sched, CronJobSpec(
+        job_id="p6_missing_remind",
         name="当日未提交提醒",
-        replace_existing=True,
-    )
+        cron=hm_to_cron(config.MISSING_REMIND_TIME, "20:00"),
+        func=notify.run_missing_reminders,
+        heartbeat_key="p6_missing_remind",
+    ))
     sched.add_job(
         with_conn(notify.run_due_reminders, job_id="p6_due_remind"),
         IntervalTrigger(minutes=5),
@@ -72,13 +70,13 @@ def _build_scheduler() -> BlockingScheduler:
         name="截止前提醒",
         replace_existing=True,
     )
-    sched.add_job(
-        with_conn(billing.run_expiry_reminders, job_id="p13_subscription_remind"),
-        CronTrigger(hour=sub_hour, minute=sub_minute),
-        id="p13_subscription_remind",
+    register_cron_job(sched, CronJobSpec(
+        job_id="p13_subscription_remind",
         name="套餐到期提醒",
-        replace_existing=True,
-    )
+        cron=hm_to_cron(config.SUBSCRIPTION_REMIND_TIME, "10:00"),
+        func=billing.run_expiry_reminders,
+        heartbeat_key="p13_subscription_remind",
+    ))
     sched.add_job(
         with_conn(billing_orders.sync_due_orders, job_id="p16_virtual_payment_sync"),
         IntervalTrigger(minutes=5),
@@ -114,6 +112,7 @@ def main() -> int:
         return 1
 
     sched = _build_scheduler()
+    validate_job_timezones(sched)
     stopping = threading.Event()
 
     def _handle_signal(signum, _frame):

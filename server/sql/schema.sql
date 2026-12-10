@@ -284,7 +284,8 @@ CREATE TABLE IF NOT EXISTS `audit_logs` (
   `created_at`   VARCHAR(32)  NOT NULL,
   PRIMARY KEY (`id`),
   KEY `idx_audit_team_time` (`team_id`, `created_at`),
-  KEY `idx_audit_workspace_time` (`workspace_id`, `created_at`)
+  KEY `idx_audit_workspace_time` (`workspace_id`, `created_at`),
+  KEY `idx_audit_logs_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- Web 扫码登录票据（P5）：一次性、5 分钟过期，轮询成功即消费
@@ -335,7 +336,8 @@ CREATE TABLE IF NOT EXISTS `notification_logs` (
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_notify_dedupe` (`user_id`, `notify_type`, `scope_key`, `period_key`),
   KEY `idx_notify_ws_time` (`workspace_id`, `created_at`),
-  KEY `idx_notify_team_time` (`team_id`, `created_at`)
+  KEY `idx_notify_team_time` (`team_id`, `created_at`),
+  KEY `idx_notification_logs_created_at` (`created_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 -- 审计日志归档：调度作业把超过保留期的 audit_logs 迁入本表（主键与源表一致，可重跑）
@@ -381,6 +383,13 @@ CREATE TABLE IF NOT EXISTS `scheduler_heartbeats` (
   `job_name`    VARCHAR(128) NOT NULL,
   `next_run_at` VARCHAR(32)  NULL COMMENT '下次执行时间（ISO8601）',
   `last_run_at` VARCHAR(32)  NULL COMMENT '最近一次执行完成时间',
+  `expected_run_at` VARCHAR(32) NULL COMMENT '本次执行预期时间（cron 上次触发点）',
+  `tz`          VARCHAR(64)  NULL COMMENT '作业时区，如 Asia/Shanghai',
+  `duration_ms` INT UNSIGNED NULL COMMENT '最近一次执行耗时（毫秒）',
+  `archived_count` INT UNSIGNED NULL COMMENT 'P10 最近一次归档新增数',
+  `source_deleted_count` INT UNSIGNED NULL COMMENT 'P10 最近一次源表删除数',
+  `consecutive_failures` TINYINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '连续失败次数',
+  `zero_archive_days` INT UNSIGNED NOT NULL DEFAULT 0 COMMENT 'P10 连续零归档天数',
   `last_status` VARCHAR(16)  NOT NULL DEFAULT 'ok' COMMENT 'ok|failed',
   `last_error`  VARCHAR(512) NULL,
   `updated_at`  VARCHAR(32)  NOT NULL COMMENT '心跳刷新时间；超过阈值视为调度未运行',
@@ -396,7 +405,7 @@ CREATE TABLE IF NOT EXISTS `home_banners` (
   `title`       VARCHAR(64)  NOT NULL,
   `description` VARCHAR(255) NULL,
   `image_url`   VARCHAR(512) NULL COMMENT 'HTTPS 图片地址；为空时前端用渐变兜底卡',
-  `link_type`   VARCHAR(16)  NOT NULL DEFAULT 'none' COMMENT 'none|page|web|contact',
+  `link_type`   VARCHAR(16)  NOT NULL DEFAULT 'none' COMMENT 'none|page',
   `link_value`  VARCHAR(512) NULL,
   `sort`        INT          NOT NULL DEFAULT 0,
   `status`      VARCHAR(16)  NOT NULL DEFAULT 'active' COMMENT 'active|inactive',

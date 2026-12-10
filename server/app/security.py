@@ -16,6 +16,8 @@ RATE_LIMITS: Dict[str, Tuple[int, int]] = {
     "/auth/login": (20, 60),
     "/auth/web/ticket": (10, 60),
     "/auth/web/ticket/status": (300, 60),
+    # 内网只读调度健康接口：仍需令牌，限流只防误打爆
+    "/internal/scheduler/health": (60, 60),
     # 匿名埋点：单 IP 每分钟上限，只削峰，不参与业务判断
     "/marketing/banner-events": (120, 60),
 }

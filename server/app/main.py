@@ -29,7 +29,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import auth, config, db, security
 from .handlers import MINI_ONLY_ACTIONS, WEB_ACTIONS, BusinessError, dispatch, web
-from .services import billing_orders, scheduler, wechat
+from .services import billing_orders, retention, scheduler, wechat
 from .services import home_banners as home_banner_service
 
 logger = logging.getLogger("jinribao")
@@ -95,6 +95,35 @@ async def unhandled_error(request: Request, _exc: Exception) -> JSONResponse:
 @app.get("/health")
 def health() -> Dict[str, Any]:
     return {"ok": True, "service": "jinribao", "version": APP_VERSION}
+
+
+@app.get("/internal/scheduler/health")
+def internal_scheduler_health(
+    x_internal_token: Optional[str] = Header(default=None),
+) -> JSONResponse:
+    """内网只读调度健康接口：需要 X-Internal-Token，不暴露给公网。"""
+    expected = config.INTERNAL_HEALTH_TOKEN
+    if not expected:
+        return _json({"ok": False, "message": "internal health token not configured"},
+                     status=503)
+    if not x_internal_token or not secrets.compare_digest(
+            str(x_internal_token), expected):
+        return _json({"ok": False, "message": "forbidden"}, status=403)
+    try:
+        with db.connection() as conn:
+            rows = db.query(
+                conn,
+                "SELECT * FROM `scheduler_heartbeats` ORDER BY `job_id` ASC",
+            )
+            try:
+                expired = retention.count_expired(conn)
+            except Exception:
+                logger.exception("scheduler health expired count failed")
+                expired = {}
+        return _json({"ok": True, "data": scheduler.health_snapshot(rows, expired)})
+    except Exception:
+        logger.exception("scheduler health query failed")
+        return _json({"ok": False, "message": "health query failed"}, status=500)
 
 
 @app.get("/marketing/home-banners")

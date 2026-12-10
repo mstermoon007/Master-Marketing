@@ -456,7 +456,8 @@ def test_with_conn_records_failure_on_separate_connection(monkeypatch):
     recorded = []
     monkeypatch.setattr(sched.db, "connection", fake_connection)
     monkeypatch.setattr(sched, "_record_failure",
-                        lambda job_id, message: recorded.append((job_id, message)))
+                        lambda job_id, message, **kwargs:
+                        recorded.append((job_id, message)))
 
     def boom(conn):
         raise ValueError("db down")
@@ -484,7 +485,8 @@ def test_write_heartbeat_is_upsert(monkeypatch):
 
     assert "ON DUPLICATE KEY UPDATE" in captured["sql"]
     assert captured["args"] == ("id-1", "p6_daily_remind", "每日填报提醒",
-                                None, "2026-11-18T00:00:00.000Z")
+                                None, "Asia/Shanghai",
+                                "2026-11-18T00:00:00.000Z")
 
 
 # ---------------------------------------------------------------- 模板单一配置源

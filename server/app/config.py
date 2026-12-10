@@ -53,6 +53,12 @@ WX_TMPL_SUBSCRIPTION_EXPIRY = _opt("WX_TMPL_SUBSCRIPTION_EXPIRY", "")
 # 应用内调度（APScheduler）：多 worker 同时运行时靠通知去重唯一键兜底。
 SCHEDULER_ENABLED = _flag("SCHEDULER_ENABLED", "1")
 SCHEDULER_TZ = _opt("SCHEDULER_TZ", "Asia/Shanghai")
+# fixed=所有 cron 显式使用 SCHEDULER_TZ；legacy=回滚开关，恢复 P6/P13 旧构造。
+SCHEDULER_CRON_TZ_MODE = _opt("SCHEDULER_CRON_TZ_MODE", "fixed").strip().lower()
+# 1=启动时区自检不一致直接失败；0=记录 error 心跳后继续启动。
+SCHEDULER_TZ_FAIL_FAST = _flag("SCHEDULER_TZ_FAIL_FAST", "0")
+SCHEDULER_ZERO_ARCHIVE_DAYS = int(_opt("SCHEDULER_ZERO_ARCHIVE_DAYS", "3"))
+INTERNAL_HEALTH_TOKEN = _opt("INTERNAL_HEALTH_TOKEN", "").strip()
 DAILY_REMIND_TIME = _opt("DAILY_REMIND_TIME", "09:00")
 MISSING_REMIND_TIME = _opt("MISSING_REMIND_TIME", "20:00")
 SUBSCRIPTION_REMIND_TIME = _opt("SUBSCRIPTION_REMIND_TIME", "10:00")
@@ -86,7 +92,10 @@ if (not isinstance(PAY_PRODUCT_MAP, dict)
 AUDIT_LOG_RETENTION_DAYS = int(_opt("AUDIT_LOG_RETENTION_DAYS", "180"))
 NOTIFICATION_LOG_RETENTION_DAYS = int(_opt("NOTIFICATION_LOG_RETENTION_DAYS", "180"))
 RETENTION_RUN_TIME = _opt("RETENTION_RUN_TIME", "03:30")
-RETENTION_BATCH_SIZE = int(_opt("RETENTION_BATCH_SIZE", "1000"))
+# 单批迁移行数，与 PAY_QUERY_BATCH_SIZE 对齐上限，避免单批持锁过久；有效值 1～500。
+RETENTION_BATCH_SIZE = max(1, min(int(_opt("RETENTION_BATCH_SIZE", "100")), 500))
+# =1 时只统计过期行数、不归档不删除，供演练与首次生产观察；默认关闭。
+RETENTION_DRY_RUN = _flag("RETENTION_DRY_RUN", "0")
 
 
 def require_runtime_secrets() -> None:

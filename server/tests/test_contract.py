@@ -185,6 +185,21 @@ def test_json_column_mapping_covers_all_tables():
     assert db.JSON_COLUMNS["billing_subscription_baselines"] == ["snapshot"]
 
 
+def test_archive_tables_excluded_from_json_whitelist():
+    """P10 决策固化：归档表短期无读取入口，仅原生 SQL 访问。
+
+    不纳入 db.JSON_COLUMNS（detail/payload 不自动反序列化），也不得进入
+    db._ALLOWED_TABLES，否则 db.get_doc/insert/update 会放开对归档表的读写。
+    若后续确定要做归档查询，必须同步把两张归档表加入 JSON_COLUMNS 并补
+    反序列化回归测试——届时本测试与 DEVELOPMENT.md 的决策记录需一起更新。
+    """
+    archive_tables = {"audit_logs_archive", "notification_logs_archive"}
+    assert archive_tables.isdisjoint(db.JSON_COLUMNS)
+    for table in archive_tables:
+        with pytest.raises(ValueError):
+            db._check_table(table)
+
+
 def test_schema_has_required_unique_keys():
     sql = (Path(__file__).resolve().parent.parent / "sql" / "schema.sql").read_text("utf-8")
     for key in (

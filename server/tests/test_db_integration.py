@@ -16,7 +16,9 @@
 5. 关键唯一索引的列顺序与契约一致；
 6. analysis_tasks 的 workspace_id 列与索引存在；
 7. analysis_comparisons 的幂等键列顺序与契约一致；
-8. P10 日志归档表主键与时间索引存在，可重复执行迁移。
+8. P10 日志归档表主键与时间索引存在，可重复执行迁移；
+9. P10 心跳增强列（时区、预期执行、耗时、归档计数）在真实库上齐全；
+10. P10 retention 端到端：过期行归档+删除、归档数=源减少数、重跑幂等；结构漂移时不删源表（真实库验证批次 3 的删除前校验）。
 """
 import os
 from pathlib import Path
@@ -43,6 +45,8 @@ MIGRATIONS = (
     SQL_DIR / "migrate_p8_analysis_workspace.sql",
     SQL_DIR / "migrate_p9_analysis_comparisons.sql",
     SQL_DIR / "migrate_p10_log_archive.sql",
+    SQL_DIR / "migrate_p10_log_retention_index.sql",
+    SQL_DIR / "migrate_p10_heartbeat_metrics.sql",
     SQL_DIR / "migrate_p11_home_banners.sql",
     SQL_DIR / "migrate_p12_banner_stats.sql",
     SQL_DIR / "migrate_p13_billing.sql",
@@ -163,6 +167,239 @@ def test_migrations_are_idempotent(conn):
     assert _index_columns(conn, "notification_logs_archive", "idx_notify_archive_time") == [
         "created_at",
     ]
+    # P10 源日志表独立 created_at 索引（归档清理全局范围查询走索引）
+    assert _index_columns(conn, "audit_logs", "idx_audit_logs_created_at") == [
+        "created_at",
+    ]
+    assert _index_columns(conn, "notification_logs", "idx_notification_logs_created_at") == [
+        "created_at",
+    ]
+
+
+def test_retention_query_uses_created_at_index(conn):
+    """归档清理的全局 `WHERE created_at < ? ORDER BY created_at LIMIT N` 必须走独立索引。
+
+    现有复合索引以 team_id / workspace_id 开头，最左前缀不匹配；缺少独立 created_at
+    索引时日志量大后退化为全表扫描。本测试用 EXPLAIN 固化执行计划：
+    - key 必须是 idx_*_created_at（走索引）；
+    - 混合插入过期与未过期行，让范围谓词真正过滤，type 为 range / index（非 ALL）。
+    用独立 user_id 与 finally 清理，避免污染共享会话连接的其他用例。
+    """
+    cutoff = "2026-01-01T00:00:00.000Z"
+    old = "2020-01-01T00:00:00.000Z"   # 过期（< cutoff）
+    recent = "2027-01-01T00:00:00.000Z"  # 未过期（> cutoff）
+
+    def rid(prefix: str, suffix: str) -> str:
+        # "itix"(4) + prefix(1) + suffix*19(19) = 24，匹配 CHAR(24)
+        return "itix" + prefix + suffix * 19
+
+    ids = []
+    try:
+        with conn.cursor() as cur:
+            # 各插入 6 行：3 过期 + 3 未过期，使范围谓词只命中子集
+            for i, created in enumerate((old, old, old, recent, recent, recent)):
+                suffix = chr(ord("a") + i)
+                aid = rid("a", suffix)
+                nid = rid("n", suffix)
+                ids.extend((aid, nid))
+                cur.execute(
+                    "INSERT INTO `audit_logs` (`id`, `team_id`, `workspace_id`, "
+                    "`actor`, `action`, `detail`, `created_at`) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (aid, "T" + suffix, "W" + suffix, "it-idx-actor",
+                     "it.action", None, created),
+                )
+                cur.execute(
+                    "INSERT INTO `notification_logs` (`id`, `workspace_id`, `team_id`, "
+                    "`scope_key`, `user_id`, `notify_type`, `period_key`, `status`, "
+                    "`payload`, `created_at`) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (nid, "W" + suffix, "T" + suffix, "T" + suffix, "it-idx-user",
+                     "daily_remind", "daily:2020-01-0" + suffix, "skipped", None, created),
+                )
+            cur.execute(
+                "EXPLAIN SELECT `id` FROM `audit_logs` WHERE `created_at` < %s "
+                "ORDER BY `created_at` ASC LIMIT %s", (cutoff, 500))
+            audit_plan = cur.fetchone()
+            cur.execute(
+                "EXPLAIN SELECT `id` FROM `notification_logs` WHERE `created_at` < %s "
+                "ORDER BY `created_at` ASC LIMIT %s", (cutoff, 500))
+            notify_plan = cur.fetchone()
+    finally:
+        with conn.cursor() as cur:
+            if ids:
+                marks = ", ".join(["%s"] * len(ids))
+                cur.execute("DELETE FROM `audit_logs` WHERE `id` IN (%s)" % marks, ids)
+                cur.execute(
+                    "DELETE FROM `notification_logs` WHERE `id` IN (%s)" % marks, ids)
+
+    assert audit_plan["key"] == "idx_audit_logs_created_at"
+    assert audit_plan["type"] in ("range", "index")
+    assert notify_plan["key"] == "idx_notification_logs_created_at"
+    assert notify_plan["type"] in ("range", "index")
+
+
+def _count_ids_in(cur, table: str, ids) -> int:
+    """统计指定表中命中 id 列表的行数（空列表返回 0，避免生成空 IN）。"""
+    if not ids:
+        return 0
+    marks = ", ".join(["%s"] * len(ids))
+    cur.execute(
+        "SELECT COUNT(*) AS c FROM `%s` WHERE `id` IN (%s)" % (table, marks), ids)
+    return cur.fetchone()["c"]
+
+
+def test_retention_end_to_end_archive_delete_and_rerun(conn):
+    """真实 MySQL 端到端验证 P10 归档留存链路：
+
+    插入过期行 → run_retention → 归档新增 = 源表减少、源表过期行清零 → 重跑不重复
+    （归档表行数不变、源表不变、计数全 0）。用独立标记 id + finally 清理，避免污染
+    共享会话连接的其他用例。
+    """
+    from app.services import retention
+
+    old = "2020-01-01T00:00:00.000Z"  # 远早于默认 *_RETENTION_DAYS=180，确定过期
+
+    def rid(tag: str, fill: str) -> str:
+        return "itrt" + tag + fill * 19  # 4 + 1 + 19 = 24 → CHAR(24)
+
+    audit_ids = [rid("a", chr(ord("a") + i)) for i in range(3)]
+    notify_ids = [rid("n", chr(ord("a") + i)) for i in range(3)]
+    try:
+        with conn.cursor() as cur:
+            for aid in audit_ids:
+                cur.execute(
+                    "INSERT INTO `audit_logs` (`id`, `team_id`, `workspace_id`, "
+                    "`actor`, `action`, `detail`, `created_at`) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (aid, "T" + aid[-1], "W" + aid[-1], "it-rt-actor",
+                     "it.rt.action", None, old),
+                )
+            for nid in notify_ids:
+                cur.execute(
+                    "INSERT INTO `notification_logs` (`id`, `workspace_id`, "
+                    "`team_id`, `scope_key`, `user_id`, `notify_type`, "
+                    "`period_key`, `status`, `payload`, `created_at`) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)",
+                    (nid, "W" + nid[-1], "T" + nid[-1], "T" + nid[-1], "it-rt-user",
+                     "daily_remind", "daily:rt:" + nid[-1], "skipped", None, old),
+                )
+
+        stats = retention.run_retention(conn)
+
+        with conn.cursor() as cur:
+            audit_src = _count_ids_in(cur, "audit_logs", audit_ids)
+            notify_src = _count_ids_in(cur, "notification_logs", notify_ids)
+            audit_arc = _count_ids_in(cur, "audit_logs_archive", audit_ids)
+            notify_arc = _count_ids_in(cur, "notification_logs_archive", notify_ids)
+
+        # 归档新增数 = 源表减少数；过期行全部从源表迁入归档表
+        assert stats["archived_count"] == stats["source_deleted_count"] == 6
+        assert audit_src == 0 and notify_src == 0
+        assert audit_arc == 3 and notify_arc == 3
+
+        # 重跑：幂等，不重复归档、不重复删除
+        stats2 = retention.run_retention(conn)
+        with conn.cursor() as cur:
+            audit_src_2 = _count_ids_in(cur, "audit_logs", audit_ids)
+            notify_src_2 = _count_ids_in(cur, "notification_logs", notify_ids)
+            audit_arc_2 = _count_ids_in(cur, "audit_logs_archive", audit_ids)
+            notify_arc_2 = _count_ids_in(cur, "notification_logs_archive", notify_ids)
+
+        assert stats2["archived_count"] == 0
+        assert stats2["source_deleted_count"] == 0
+        assert audit_src_2 == 0 and notify_src_2 == 0
+        assert audit_arc_2 == 3 and notify_arc_2 == 3
+    finally:
+        with conn.cursor() as cur:
+            for ids, src, arc in (
+                (audit_ids, "audit_logs", "audit_logs_archive"),
+                (notify_ids, "notification_logs", "notification_logs_archive"),
+            ):
+                if ids:
+                    marks = ", ".join(["%s"] * len(ids))
+                    cur.execute(
+                        "DELETE FROM `%s` WHERE `id` IN (%s)" % (src, marks), ids)
+                    cur.execute(
+                        "DELETE FROM `%s` WHERE `id` IN (%s)" % (arc, marks), ids)
+
+
+def test_retention_structure_drift_does_not_delete_source(conn):
+    """结构漂移时归档写入被 INSERT IGNORE 吞掉，批次 3 的删除前校验必须阻止源表删除。
+
+    给归档表加一个 NOT NULL 列并配套 CHECK 拒绝其隐式默认值，使 INSERT IGNORE 无法写入
+    该列、静默写 0 行（INSERT IGNORE 会吞掉约束错误而非抛错）；run_retention 的删除前
+    校验应发现归档表 0 行 ≠ 源表选中 3 行，抛 RuntimeError，且源表过期行仍在、归档表无
+    新行（校验在 DELETE 之前，源表不动）。finally 恢复表结构并清理测试行。
+    """
+    from app.services import retention
+
+    old = "2020-01-01T00:00:00.000Z"  # 远早于默认 *_RETENTION_DAYS=180，确定过期
+
+    def rid(fill: str) -> str:
+        return "itdr" + "a" + fill * 19  # 4 + 1 + 19 = 24 → CHAR(24)
+
+    audit_ids = [rid(chr(ord("a") + i)) for i in range(3)]
+    drifted = False
+    try:
+        with conn.cursor() as cur:
+            # 保证归档表为空，使 ADD COLUMN ... NOT NULL 无默认可成功（存量行会报错）
+            cur.execute("DELETE FROM `audit_logs_archive`")
+            for aid in audit_ids:
+                cur.execute(
+                    "INSERT INTO `audit_logs` (`id`, `team_id`, `workspace_id`, "
+                    "`actor`, `action`, `detail`, `created_at`) "
+                    "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (aid, "T" + aid[-1], "W" + aid[-1], "it-dr-actor",
+                     "it.dr.action", None, old),
+                )
+            cur.execute(
+                "ALTER TABLE `audit_logs_archive` "
+                "ADD COLUMN `drift_marker` VARCHAR(10) NOT NULL, "
+                "ADD CONSTRAINT `chk_drift_marker` CHECK (`drift_marker` <> '')")
+            drifted = True
+            src_before = _count_ids_in(cur, "audit_logs", audit_ids)
+            arc_before = _count_ids_in(cur, "audit_logs_archive", audit_ids)
+
+        with pytest.raises(RuntimeError):
+            retention.run_retention(conn)
+
+        with conn.cursor() as cur:
+            src_after = _count_ids_in(cur, "audit_logs", audit_ids)
+            arc_after = _count_ids_in(cur, "audit_logs_archive", audit_ids)
+        assert src_after == src_before == 3  # 源表未删
+        assert arc_after == arc_before == 0  # 归档表未写入
+    finally:
+        with conn.cursor() as cur:
+            if drifted:
+                cur.execute(
+                    "ALTER TABLE `audit_logs_archive` "
+                    "DROP CONSTRAINT `chk_drift_marker`, DROP COLUMN `drift_marker`")
+            if audit_ids:
+                marks = ", ".join(["%s"] * len(audit_ids))
+                cur.execute(
+                    "DELETE FROM `audit_logs` WHERE `id` IN (%s)" % marks, audit_ids)
+                cur.execute(
+                    "DELETE FROM `audit_logs_archive` WHERE `id` IN (%s)" % marks,
+                    audit_ids)
+
+
+HEARTBEAT_METRIC_COLUMNS = {
+    "next_run_at", "tz", "expected_run_at", "duration_ms",
+    "archived_count", "source_deleted_count",
+    "consecutive_failures", "zero_archive_days",
+}
+
+
+def test_heartbeat_metrics_columns_exist(conn):
+    """P10 心跳增强迁移后，真实库存在全部指标列。"""
+    with conn.cursor() as cur:
+        cur.execute(
+            "SELECT COLUMN_NAME FROM information_schema.COLUMNS "
+            "WHERE TABLE_SCHEMA = %s AND TABLE_NAME = 'scheduler_heartbeats'",
+            (_DB,),
+        )
+        columns = {row["COLUMN_NAME"] for row in cur.fetchall()}
+    assert HEARTBEAT_METRIC_COLUMNS <= columns
 
 
 def test_key_unique_indexes_match_contract(conn):

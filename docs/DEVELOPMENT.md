@@ -1,7 +1,8 @@
 # MDY报数 · 开发文档
 
-> 版本：2.2（自有服务器架构 + P16 虚拟支付）｜更新日期：2026-12-09
-> 适用代码：小程序前端根目录 + `server/` 服务端工程。本文是唯一开发依据；`CODEBUDDY.md` 已改写为自有服务端开发约定（强制约束仍有效）；`rules/`、`codebuddy-plugin/` 为旧 CloudBase 脚手架残留，**已物理删除**（见 §14）。
+> 版本：2.3（自有服务器架构 + P16 虚拟支付）｜更新日期：2026-12-10
+> 应用版本：`2.0.0`（`server/app/main.py` 的 `APP_VERSION`）｜项目状态与遗留台账：[`PROJECT_STATUS.md`](PROJECT_STATUS.md)
+> 适用代码：小程序前端根目录 + `server/` 服务端工程。本文是技术契约唯一开发依据；`CODEBUDDY.md` 已改写为自有服务端开发约定（强制约束仍有效）；`rules/`、`codebuddy-plugin/` 为旧 CloudBase 脚手架残留，**已物理删除**（见 §14）。
 
 ---
 
@@ -12,13 +13,14 @@
 | 文档 | 唯一职责 | 不写什么 |
 |---|---|---|
 | `README.md` | 项目总览、快速开始、上线清单 | 不复述接口与表结构，只链接本文 |
-| **`docs/DEVELOPMENT.md`（本文）** | **唯一事实源**：架构、接口契约、数据表、安全/回归清单、阶段口径 | 不写部署命令细节（见 `server/README.md`） |
+| **`docs/DEVELOPMENT.md`（本文）** | **技术契约唯一事实源**：架构、接口契约、数据表、安全/回归清单、技术阶段口径 | 不写项目状态、待授权与遗留台账（见 `docs/PROJECT_STATUS.md`） |
+| `docs/PROJECT_STATUS.md` | **项目状态唯一事实源**：阶段落地状态、挂起、技术债、遗留决策、未完成开发 | 不重复接口契约与表结构 |
 | `server/README.md` | 服务端部署与运维：环境变量、迁移执行、容器、Web 构建 | 不重复接口契约 |
 | `CODEBUDDY.md` | IDE 强制约束：禁止云开发、权限与口径红线 | 不写流程细节 |
-| `docs/UPGRADE_PLAN.md` | 历史规划存档（已冻结） | 不作为当前实现依据 |
-| `.trae/documents/` | P4/P5 实施计划存档 | 同上 |
+| `docs/release/` | P16 发布边界、配置要求、验收清单与发布记录 | 不作为通用开发手册 |
+| `docs/archive/` | 已冻结 / 已完成历史计划存档 | 不作为当前实现依据 |
 
-**冲突处理**：文档间数字或命令不一致时，以本文与代码/脚本的实际行为为准，并在同一轮修改中同步其余文档。
+**冲突处理**：文档间数字或命令不一致时，技术口径以本文与代码/脚本的实际行为为准，项目状态以 `docs/PROJECT_STATUS.md` 为准，并在同一轮修改中同步其余文档。
 
 ### 0.2 阶段编号口径
 
@@ -36,15 +38,18 @@
 | P7 | 通知去重按租户隔离 | 已交付 |
 | P8 | 分析任务空间归属 | 已交付 |
 | P9 | 分析横向对比 | 已交付 |
-| P10 | 审计 / 通知日志归档与留存清理 | 代码已完成，生产迁移与调度容器重建待确认 |
-| P11 | 首页 3 图 Banner 配置 | 代码已完成，生产迁移待确认 |
-| P12 | Banner Web 管理与曝光/点击统计 | 代码已完成，生产迁移待确认 |
+| P10 | 审计 / 通知日志归档与留存清理 | 已上线并核查：归档表 2、P10 作业在镜像与运行进程中、心跳成功；白名单决策、索引迁移、代码加固、真实 MySQL 测试、演练脚本与文档均已完成；索引迁移生产执行与 retention 生产首次实跑待授权窗口 |
+| P11 | 首页 3 图 Banner 配置 | 开发收口完成：文档/契约/测试一致，`link_type` 收敛 `none/page`，响应体固化 `data.banners`；生产 Nginx `/marketing/` 反代待授权验收 |
+| P12 | Banner Web 管理与曝光/点击统计 | 代码与测试已完成；生产表已存在，公网 Nginx `/marketing/` 反代待授权 |
 | P13 | 套餐与席位基础设施（按空间订阅） | 已上线 |
-| P14 | 平台套餐/订阅只读总览与订阅到期提醒 | 代码已完成，生产迁移无需新增表 |
+| P14 | 平台套餐/订阅只读总览与订阅到期提醒 | 代码已完成；生产状态待只读核查（无新增表） |
+| P15 | 个人微信收款码与人工审核 | **已停止**，由 P16 替代 |
 | P16 | 微信小程序虚拟支付（Android + iOS Apple IAP） | 代码已完成；生产迁移、部署、远端推送、提审与真实扣款分别待授权 |
 | G0 | 去重隔离与订阅授权 | 已交付 |
 | G1 | 工程护栏（action 元数据 / 模板单一来源 / DB 集成 / 租户字段） | 已交付 |
 | G2 | 质量加固（静态检查 / 前端测试 / 安全 / 细节治理 / 启动竞态） | 已交付 |
+
+> 阶段落地状态、待授权项、技术债与遗留决策统一见 [`PROJECT_STATUS.md`](PROJECT_STATUS.md)；本表只保留与开发文档同步的阶段概览。
 
 > 历史变更记录中的「工程护栏（P1）」「静态检查（P2）」等写法已统一改为 G1/G2；新增文档不得再用 P 编号表示工程质量任务。
 
@@ -136,25 +141,25 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 
 | 路径 | 职责 |
 |---|---|
-| `app/main.py` | FastAPI：`/auth/login`、`/auth/web/*`、`/api`、`/api/export/entries`、`/api/export/report`、`/health` |
+| `app/main.py` | FastAPI：`/auth/login`、`/auth/web/*`、`/api`、`/api/export/entries`、`/api/export/report`、`/marketing/*`、`/pay/wechat/notify`、`/health` |
 | `app/auth.py` | `code2session`、小程序/Web 双 aud JWT 签发/验签、`extract_claims` |
 | `app/config.py` | 环境变量集中读取 + 启动时密钥校验 |
 | `app/db.py` | 连接、24 位 hex 主键、JSON 列序列化、标识符白名单 |
-| `app/handlers/` | `common.py` + 14 个业务模块 + `registry.py`（68 个 action 元数据与派生白名单）+ `__init__.py` 门面（68 个 action + `WEB_ACTIONS` 白名单） |
+| `app/handlers/` | `common.py` + 14 个业务模块 + `registry.py`（68 个 action 元数据与派生白名单）+ `__init__.py` 门面（导出 68 个 action 与 `WEB_ACTIONS`） |
 | `app/services/expected.py` | 应提交口径唯一实现（任务优先，无任务回退模板范围） |
 | `app/services/org.py` | 组织与权限唯一实现（空间/部门/有效角色/读写判定） |
 | `app/services/wechat.py` | access_token 内存缓存 + 无限制小程序码（P5）+ 订阅消息发送（P6）+ P16 支付签名、查单、发货回执与消息验签解密 |
 | `app/services/notify.py` | 五类通知、订阅设置、`INSERT IGNORE` 去重与投递状态（P6 / P14） |
-| `app/services/scheduler.py` | 调度作业定义与 `parse_hm` / `with_conn` 公共工具（P6）；应用内启动入口 |
+| `app/services/scheduler.py` | 调度作业定义、统一 cron 注册（`CronJobSpec` / `register_cron_job`）、时区自检与 `parse_hm` / `with_conn` 公共工具（P6）；应用内启动入口 |
 | `app/services/retention.py` | P10 审计/通知日志归档与留存清理：超期写入归档表后批量删除主表，幂等可重跑 |
-| `app/scheduler_worker.py` | 独立调度进程入口 `python -m app.scheduler_worker`，阻塞式调度 + 优雅停止（P6）；P16 每 5 分钟查单与补发；compose scheduler 容器独立运行 |
+| `app/scheduler_worker.py` | 独立调度进程入口 `python -m app.scheduler_worker`，阻塞式调度 + 优雅停止（P6）；全部 cron 经统一封装显式使用 `SCHEDULER_TZ`；P16 每 5 分钟查单与补发；compose scheduler 容器独立运行 |
 | `app/services/export.py` | 团队日报 Excel 导出（openpyxl write_only，上限 5 万行） |
 | `app/services/report_export.py` | B3 报表导出：团队周期（汇总/每日/成员/字段/质量/异常）、个人统计、空间/部门排行、横向对比快照；口径复用 dataset/metrics/personal/compare |
 | `app/services/template_diff.py` | B4 模板版本 Diff 与字段字典（纯函数）：字段/元信息差异、跨模板冲突检测；权限与数据加载在 `handlers/templates.py` |
 | `app/services/billing.py` | P13 套餐与订阅单点实现：生效套餐、权益、席位用量（空间内活跃成员去重）与席位校验 |
 | `app/services/billing_orders.py` | P16 虚拟支付订单：支付签名下单、平台状态驱动发货/关闭/退款、每 5 分钟查单、首次订阅基线与权益重放 |
 | `app/init_db.py` | 按 `sql/schema.sql` 幂等建表 |
-| `sql/schema.sql` | 27 张表 DDL + 唯一索引；增量迁移见 `sql/migrate_p2_report_tasks.sql`、`migrate_p3_analysis.sql`、`migrate_p4_workspaces.sql`、`migrate_p5_web_tickets.sql`、`migrate_p6_notifications.sql`、`migrate_p6_heartbeat.sql`、`migrate_p7_notify_scope.sql`、`migrate_p8_analysis_workspace.sql`、`migrate_p9_analysis_comparisons.sql`、`migrate_p10_log_archive.sql`、`migrate_p11_home_banners.sql`、`migrate_p12_banner_stats.sql`、`migrate_p13_billing.sql`、`migrate_p16_virtual_payment.sql` |
+| `sql/schema.sql` | 27 张表 DDL + 唯一索引；增量迁移见 `sql/migrate_p2_report_tasks.sql`、`migrate_p3_analysis.sql`、`migrate_p4_workspaces.sql`、`migrate_p5_web_tickets.sql`、`migrate_p6_notifications.sql`、`migrate_p6_heartbeat.sql`、`migrate_p7_notify_scope.sql`、`migrate_p8_analysis_workspace.sql`、`migrate_p9_analysis_comparisons.sql`、`migrate_p10_log_archive.sql`、`migrate_p10_heartbeat_metrics.sql`、`migrate_p11_home_banners.sql`、`migrate_p12_banner_stats.sql`、`migrate_p13_billing.sql`、`migrate_p16_virtual_payment.sql` |
 | `tests/test_contract.py` / `test_baseline.py` / `test_org.py` / `test_web_auth.py` / `test_web_actions.py` / `test_notify.py` / `test_compare.py` / `test_stats.py` / `test_report_export.py` / `test_template_diff.py` / `test_billing.py` / `test_billing_orders.py` | action 对账、基线回归、P4 隔离、P5 扫码登录与导出、P6 通知去重与监控、B1 横向对比、B2 个人统计、B3 报表导出、B4 模板 Diff/字段字典、P13 套餐状态与席位校验、P16 支付签名/状态/发货/退款与权益重放 |
 | `.env.example` | 环境变量模板（**真实 `.env` 不入库**） |
 
@@ -172,11 +177,16 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | `/auth/web/refresh` | POST | Bearer `aud=web` | — | `{"ok":true,"data":{"token","expiresIn"}}` |
 | `/api` | POST | `Authorization: Bearer <JWT>` | `{"action":"...", ...payload}` | `{"ok":true,"data":...}` 或 `{"ok":false,"message":"..."}` |
 | `/api/export/entries` | POST | Bearer（小程序或 Web） | `{"teamId","startDate","endDate","templateId?"}` | xlsx 二进制流（`Content-Disposition: attachment`） |
-| `/api/export/report` | POST | Bearer（小程序或 Web） | `{"type":"team/personal/ranking/compare", ...}` | xlsx 二进制流；类型与参数见 §4.5 报表导出 |
+| `/api/export/report` | POST | Bearer（小程序或 Web） | `{"type":"team/personal/ranking/compare", ...}` | xlsx 二进制流；类型与参数见 §4.3 报表导出 |
+| `/marketing/home-banners` | GET | 无 | — | `{"ok":true,"data":{"banners":[...]}}`；启用中、上下线窗口内、最多 3 条；公开字段仅 `id/slot/title/description/image_url/link_type/link_value/is_ad` |
+| `/marketing/banner-events` | POST | 无 | `{"bannerId","event":"impression/click"}` | `{"ok":true,"data":{"tracked":true/false}}`；失败静默，不落用户标识 |
 | `/health` | GET | 无 | — | `{"ok":true,"service":"jinribao","version":"2.0.0"}` |
+| `/internal/scheduler/health` | GET | `X-Internal-Token` | — | 每个 job 的 `id` / `next_run_at` / `tz` / `last_status` / `last_run_at`，附 `duration_ms`、归档计数与 `alerts`；仅内网调用 |
 | `/pay/wechat/notify` | GET / POST | 微信消息签名 | GET 验证 echostr；POST 为安全模式加密 XML | GET 原样返回 echostr；POST 返回 XML `ErrCode`，失败允许平台重试 |
 
 **错误语义**：`401` = 登录过期（前端 `http.js` / `web/src/api/client.ts` 清 token 并回登录态）；业务错误用 HTTP 200 + `ok:false` + `message`；Web 令牌调用非白名单 action 返回「Web 端无权调用该操作」；服务异常用 HTTP 500 + 通用文案，不回传堆栈。
+
+> **P11 运营配图要求**：`image_url` 必须是 HTTPS（非 HTTPS 后端拒绝、前端回落兜底卡）；建议 16:9、单张 ≤200KB、jpg/png/webp。未配置图片时小程序展示渐变兜底卡而非空白位，"首页 3 图"以运营在 Web 后台完成 3 条配图为准。当前 `link_type` 仅支持 `none`（不跳转）与 `page`（站内 `/pages/` 路径）；`web` / `contact` 未实现，如需支持另立需求。
 
 ### 4.2 68 个业务 action
 
@@ -265,7 +275,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 > **有效角色优先级**（`services/org.py` 单点实现）：团队 owner/manager > 空间 owner/admin > 部门负责人（按 `manager` 计）> 团队/空间 member/viewer。`require_writer` 拒绝 viewer；空间管理员即使不是团队成员也可读写其空间内团队，但**不能修改/移除团队 owner**。
 > **跨空间隔离**：请求携带的 `teamId` 必须属于当前用户可访问的空间；列表查询在 `team_id` 外追加 `workspace_id`，写入的 `workspace_id` 由服务端按团队反查。
 
-### 4.5 报表导出（B3）
+### 4.3 报表导出（B3）
 
 `POST /api/export/report`，请求体 `type` 决定报表，均返回 xlsx 二进制流；不新增 action/表，权限与口径复用现有服务：
 
@@ -278,7 +288,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 
 口径约束：`team` 复用 `dataset.load_dataset` + `metrics.compute` + `personal.compute_members_stats`；`ranking` 复用 `dataset/metrics`；`compare` 直接读取 B1 快照。空分母保持 null 并显示「数据不足」，Excel 中不补零。Web 入口为「报表中心」`/reports`，通过 `ExportButton` 的 `endpoint="/api/export/report"` 调用。日期范围口径：Web 数据中心日报明细默认最近 90 天（含今天），记录数与展开行数上限 5 万；团队周期报表、个人统计明细、空间/部门排行最多导出 180 天（含首尾），横向对比使用已生成对比记录的周期。
 
-### 4.6 模板版本 Diff 与字段字典（B4）
+### 4.4 模板版本 Diff 与字段字典（B4）
 
 两个只读 action，均要求团队管理员，Web 令牌可用：
 
@@ -315,7 +325,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 6. 登录后可完成：工作台、组织（空间/部门/团队/团队成员）、模板（字段设计器/JSON 源码）、任务、数据导出、报表中心、首页 Banner（3 位编辑/上下线/排序/定时/预览/曝光点击统计）、分析执行/重试/横向对比、通知记录、审计。
 
 - 小程序令牌 `aud=mini`（30 天）与 Web 令牌 `aud=web`（12 小时）互不通用；P5 之前签发、没有 `aud` 的旧令牌按 `mini` 处理。
-- Web 令牌只能调用 `server/app/handlers/__init__.py` 的 `WEB_ACTIONS` 白名单；`saveEntry` / `getMyEntry` / `listMyEntries` / `log` / `confirmWebLogin` 一律拒绝。
+- Web 令牌只能调用 `server/app/handlers/registry.py` 的 `WEB_ACTIONS` 白名单；`saveEntry` / `getMyEntry` / `listMyEntries` / `log` / `confirmWebLogin` 一律拒绝。
 - Web 白名单包含团队成员管理（`listMembers` / `updateMember` / `removeMember`）、分析执行与重试（`runAnalysis` / `retryAnalysisTask`）与通知记录（`listNotificationLogs`），权限仍由服务端 `require_manager` / `require_workspace_role` 实时校验。
 - CORS 只放行 `WEB_ORIGIN`（默认 `https://api.modouyu.top`）与本地 `5173`，不使用 `*`。
 
@@ -325,7 +335,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 - **模板 ID 可配置**：`WX_TMPL_*` 环境变量为空时只写 `notification_logs`（`status=skipped`），不调用微信；配置后自动生效，无需改代码。
 - **订阅授权**：小程序在「提交」点击的同步链路里调用 `wx.requestSubscribeMessage`（异步请求之后再调用会被微信判定为非法触发），只对已配置模板的类型弹窗；微信单次最多 3 个模板，超过不做拆分会导致整次失败，因此按优先级分批、每次点击只弹一组并按团队轮换（`notify_batch_<teamId>` 记录游标），连续提交即可覆盖全部类型；拒绝、取消或低版本基础库均不阻断提交。授权结果写入 `notification_settings`。
 - **去重**：`notification_logs` 唯一键 `uk_notify_dedupe(user_id, notify_type, scope_key, period_key)`，`INSERT IGNORE` 抢键；`scope_key` 取团队 id（无团队时取空间 id），同一用户在不同团队各发各的，不会互相吞通知；手工重跑或迁移期双跑时同一用户同一团队同一周期仍只发送一次。
-- **调度**：由独立 `scheduler` 容器执行（`python -m app.scheduler_worker`，`SCHEDULER_ENABLED=1`），Web 进程固定 `SCHEDULER_ENABLED=0`，避免 gunicorn 多 worker 重复触发。每日提醒与未提交提醒用 cron，截止提醒每 5 分钟扫描（`due_time - REMIND_BEFORE_MINUTES` 至 `due_time` 之间）；套餐到期提醒每日 `SUBSCRIPTION_REMIND_TIME`（默认 10:00）扫描未来 7 天内到期的订阅，按「用户 + 空间 + 截止日期」去重；P16 `p16_virtual_payment_sync` 每 5 分钟按 `PAY_QUERY_BATCH_SIZE` 查单与补发，失败只延后重试；P10 日志归档清理在 `RETENTION_RUN_TIME` 按 `AUDIT_LOG_RETENTION_DAYS` / `NOTIFICATION_LOG_RETENTION_DAYS` 执行，超期先写入归档表再删除主表，单批 `RETENTION_BATCH_SIZE` 行、中途失败可重跑。启停：`docker compose up -d scheduler` / `docker compose stop scheduler`，日志 `docker compose logs -f scheduler`。
+- **调度**：由独立 `scheduler` 容器执行（`python -m app.scheduler_worker`，`SCHEDULER_ENABLED=1`），Web 进程固定 `SCHEDULER_ENABLED=0`，避免 gunicorn 多 worker 重复触发。每日提醒与未提交提醒用 cron，截止提醒每 5 分钟扫描（`due_time - REMIND_BEFORE_MINUTES` 至 `due_time` 之间）；套餐到期提醒每日 `SUBSCRIPTION_REMIND_TIME`（默认 10:00）扫描未来 7 天内到期的订阅，按「用户 + 空间 + 截止日期」去重；P16 `p16_virtual_payment_sync` 每 5 分钟按 `PAY_QUERY_BATCH_SIZE` 查单与补发，失败只延后重试；P10 日志归档清理在 `RETENTION_RUN_TIME` 按 `AUDIT_LOG_RETENTION_DAYS` / `NOTIFICATION_LOG_RETENTION_DAYS` 执行，超期先写入归档表再删除主表，单批 `RETENTION_BATCH_SIZE` 行（范围 1～500）、中途失败可重跑；删除前校验归档表已存在全部选中 id（防 `INSERT IGNORE` 吞掉结构漂移错误导致未归档却删除），统计值用 INSERT IGNORE 实际受影响行数；`RETENTION_DRY_RUN=1` 只统计不写不删，供演练与首次生产观察。所有 cron 作业统一经 `CronJobSpec` / `register_cron_job` 注册，`fixed` 模式显式使用 `SCHEDULER_TZ`；启动时 `validate_job_timezones` 校验 `next_run_time`（未启动时回退 trigger）时区并写 `scheduler_tz_check` 心跳，`SCHEDULER_CRON_TZ_MODE=legacy` 仅用于回滚，`SCHEDULER_TZ_FAIL_FAST=1` 可直接 fail-fast。启停：`docker compose up -d scheduler` / `docker compose stop scheduler`，日志 `docker compose logs -f scheduler`。
 - **异常预警**：分析成功后扫描 findings，仅 warning/critical 触发，发给团队 owner/manager 与空间 owner/admin；通知失败只记日志，不影响分析结果。
 - **心跳**：调度进程每 60s 刷新 `scheduler_heartbeats`（每作业一行，含 `next_run_at` 与执行结果）；Web 端 `getRuntimeMonitor` 在进程内调度未启动时读该表，`updated_at` 超过 180s 未刷新即判定「心跳超时」。心跳表为空时显示「已关闭」。
 - **运行监控**：`getRuntimeMonitor` 统计近 N 天分析成功率/平均耗时、通知 sent/skipped/failed 与调度器下次执行时间，Web 工作台内嵌展示。
@@ -352,13 +362,13 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | `analysis_results` | `task_id`、`data_snapshot_time`、`metric_version`、`rule_version`、`execution_id`、`summary` JSON、`data_quality` JSON、`report_text` | `uk_result_task(task_id)` 唯一 |
 | `analysis_findings` | `task_id`、`result_id`、`rule_code`、`level`、`finding_code`、`detail` JSON、`data_refs` JSON | `uk_finding_task_code(task_id,finding_code)` 唯一 |
 | `analysis_comparisons` | `workspace_id`、`department_id`、`scope_hash`、`team_ids` JSON、`period_start`/`period_end`、`metric_version`、`rule_version`、`status`(running/success/partial/failed)、`summary` JSON、`data_snapshot_time`、`execution_id`、`request_by`、`error_message` | `uk_compare_idem(workspace_id,scope_hash,period_start,period_end,rule_version)` 唯一（**对比幂等键**）；`idx_compare_ws_time` |
-| `audit_logs` | `workspace_id`、`team_id`(可空)、`actor`、`action`、`target_type`、`target_id`、`detail` JSON | `idx_audit_workspace_time` |
+| `audit_logs` | `workspace_id`、`team_id`(可空)、`actor`、`action`、`target_type`、`target_id`、`detail` JSON | `idx_audit_workspace_time`；`idx_audit_logs_created_at(created_at)`（P10 归档清理全局范围扫描走索引，低峰在线加） |
 | `web_login_tickets` | `ticket`(32 位 hex)、`user_id`、`status`(pending/confirmed/consumed/expired)、`workspace_ids` JSON、`client_ip`、`created_at`/`expires_at`/`confirmed_at`/`consumed_at` | `uk_web_ticket(ticket)` 唯一；`idx_web_ticket_status(status,expires_at)` |
 | `notification_settings` | `workspace_id`、`user_id`、`notify_type`、`enabled`、`updated_at` | `uk_notification_setting(workspace_id,user_id,notify_type)` 唯一 |
-| `notification_logs` | `workspace_id`、`team_id`、`scope_key`（团队 id 优先，其次空间 id）、`user_id`、`notify_type`、`period_key`、`template_id`、`status`(pending/sent/skipped/failed)、`error_message`、`payload` JSON、`created_at`/`sent_at` | `uk_notify_dedupe(user_id,notify_type,scope_key,period_key)` 唯一；`idx_notify_ws_time(workspace_id,created_at)` |
-| `audit_logs_archive` / `notification_logs_archive` | 与源表同列 + `archived_at`（迁入时间） | 主键与源表一致（可重跑）；`idx_*_archive_time(created_at)`；由每日调度作业按保留期迁移 |
+| `notification_logs` | `workspace_id`、`team_id`、`scope_key`（团队 id 优先，其次空间 id）、`user_id`、`notify_type`、`period_key`、`template_id`、`status`(pending/sent/skipped/failed)、`error_message`、`payload` JSON、`created_at`/`sent_at` | `uk_notify_dedupe(user_id,notify_type,scope_key,period_key)` 唯一；`idx_notify_ws_time(workspace_id,created_at)`；`idx_notification_logs_created_at(created_at)`（P10 归档清理全局范围扫描走索引，低峰在线加） |
+| `audit_logs_archive` / `notification_logs_archive` | 与源表同列 + `archived_at`（迁入时间） | 主键与源表一致（可重跑）；`idx_*_archive_time(created_at)`；由每日调度作业按保留期迁移；**仅原生 SQL 访问，不纳入 `db.JSON_COLUMNS`** |
 | `scheduler_heartbeats` | `job_id`、`job_name`、`next_run_at`、`last_run_at`、`last_status`(ok/failed)、`last_error`、`updated_at` | `uk_scheduler_job(job_id)` 唯一；`idx_scheduler_updated(updated_at)`；`updated_at` 超过 180s 未刷新视为调度未运行 |
-| `home_banners` | `slot`(1..3)、`title`、`description`、`image_url`、`link_type`(none/page/web/contact)、`link_value`、`sort`、`status`(active/inactive)、`is_ad`、`start_at`/`end_at`、`created_by` | `uk_home_banner_slot(slot)` 唯一（固定三图位）；`idx_home_banner_status_sort(status,sort)`；公开接口只返回启用中且在时间窗口内的记录 |
+| `home_banners` | `slot`(1..3)、`title`、`description`、`image_url`、`link_type`(none/page)、`link_value`、`sort`、`status`(active/inactive)、`is_ad`、`start_at`/`end_at`、`created_by` | `uk_home_banner_slot(slot)` 唯一（固定三图位）；`idx_home_banner_status_sort(status,sort)`；公开接口只返回启用中且在时间窗口内的记录 |
 | `banner_daily_stats` | `banner_id`、`stat_date`(东八区 YYYY-MM-DD)、`impressions`、`clicks`；不存用户标识 | `uk_banner_stat_date(banner_id,stat_date)` 唯一（当日累加）；`idx_banner_stat_date(stat_date)` |
 | `plans` | `code`、`name`、`seat_limit`(空=不限)、`features` JSON、`price_month`、`status`(active/inactive)、`sort` | `uk_plans_code(code)` 唯一；`idx_plans_status_sort`；种子 legacy/free/pro/enterprise |
 | `workspace_subscriptions` | `workspace_id`、`plan_code`、`status`(active/trial/expired/suspended)、`seat_limit`(覆盖套餐)、`started_at`/`expires_at`/`trial_ends_at`、`source`(offline/manual/trial/wechat_virtual)、`note`、`created_by` | `uk_ws_subscription(workspace_id)` 唯一（一空间一条）；`idx_ws_subscription_plan`；无记录回退 free |
@@ -389,6 +399,7 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 - 时间统一 ISO8601 UTC 字符串（`2026-11-09T09:08:02.000Z`），与旧云函数 `new Date().toISOString()` 一致，保障 `records.js` 的「补录」判定。
 - `entry_date` / `effective_from` 为 `YYYY-MM-DD` 字符串，字典序即区间序。
 - JSON 列（`config` / `fields` / `scope` / `form_data` / `detail` / `workspace_ids`）由 `db.py` 自动序列化，读取时自动反序列化；新增 JSON 列必须同步 `db.JSON_COLUMNS`。
+- **归档表访问决策（P10，已决）**：`audit_logs_archive` / `notification_logs_archive` 短期无读取入口，**仅允许原生 SQL 访问**，不纳入 `db.JSON_COLUMNS`（`detail` / `payload` 不会经 `row_to_dict` 自动反序列化），也不进入 `db._ALLOWED_TABLES`（`get_doc` / `insert` / `update` 拒绝归档表）。该决策由 `tests/test_contract.py::test_archive_tables_excluded_from_json_whitelist` 固化，防止「为白名单而白名单」。**若后续确定要做归档查询**，必须同步把两张归档表纳入 `db.JSON_COLUMNS` 并补 `detail` / `payload` 反序列化回归测试，契约测试与本文档同步更新。
 - 字段新增 `statType`(none/sum/count/avg)、`unit`、`analysisCategory`；`aggregate` 由 `statType` 派生，二者不得出现不一致。
 - 写入字段走白名单：客户端不能改写 `id`、`team_id`、`template_id`、`version`、`user_id`、`created_by` 等归属字段。
 
@@ -533,12 +544,19 @@ action 元数据集中在 `app/handlers/registry.py`：每个 action 声明所�
 | `PAY_QUERY_BATCH_SIZE` | `100` | scheduler 每 5 分钟查单的单批数量，范围 1～500；支付 `env` 固定为 0，无沙箱配置项 |
 | `SCHEDULER_ENABLED` | `0` / `1` | 调度开关；compose 中 backend 固定 `0`、scheduler 容器固定 `1`，手工运行时按需设置 |
 | `SCHEDULER_TZ` | `Asia/Shanghai` | 调度时区 |
+| `SCHEDULER_CRON_TZ_MODE` | `fixed` | `fixed`=所有 cron 显式使用 `SCHEDULER_TZ`；`legacy`=仅回滚旧行为 |
+| `SCHEDULER_TZ_FAIL_FAST` | `0` | `1`=启动时区自检不一致直接失败；`0`=记录 error 心跳后继续 |
+| `SCHEDULER_ZERO_ARCHIVE_DAYS` | `3` | P10 连续零归档告警阈值（天） |
+| `INTERNAL_HEALTH_TOKEN` | 空 | `/internal/scheduler/health` 的 `X-Internal-Token`；留空时接口返回 503 |
 | `DAILY_REMIND_TIME` / `MISSING_REMIND_TIME` / `SUBSCRIPTION_REMIND_TIME` | `09:00` / `20:00` / `10:00` | 每日填报 / 未提交 / 套餐到期提醒时间（HH:MM） |
 | `REMIND_BEFORE_MINUTES` | `30` | 截止提醒提前量（分钟） |
 | `AUDIT_LOG_RETENTION_DAYS` / `NOTIFICATION_LOG_RETENTION_DAYS` | `180` | 审计/通知日志保留天数，超期先归档再删除；`0` 关闭该表清理 |
 | `RETENTION_RUN_TIME` | `03:30` | 每日归档清理执行时间（HH:MM） |
-| `RETENTION_BATCH_SIZE` | `1000` | 归档清理单批行数（每批独立提交） |
+| `RETENTION_BATCH_SIZE` | `100` | 归档清理单批行数（每批独立提交），有效范围 `1～500`，与 `PAY_QUERY_BATCH_SIZE` 对齐上限 |
+| `RETENTION_DRY_RUN` | `0` | `=1` 时只统计过期行数、不归档不删除，供演练与首次生产观察 |
 | `PORT` | `8000` | 服务端口 |
+
+> P10 演练与首次生产启用步骤见 [`docs/release/p10-retention-drill.md`](release/p10-retention-drill.md)；演练脚本 `server/scripts/p10_retention_drill.py` 仅操作 `id` 以 `drill` 开头的标记行并拒绝生产库，`run` 默认 DRY-RUN、需 `--apply` 才真写删。
 
 ### 步骤
 
@@ -571,8 +589,10 @@ npm run build               # 类型检查 + 产物 web/dist/
 - [ ] 虚拟支付配齐 `PAY_OFFER_ID` / `PAY_APP_KEY` / `PAY_NOTIFY_TOKEN` / `PAY_NOTIFY_AES_KEY` / `PAY_PRODUCT_MAP` / `PAY_QUERY_BATCH_SIZE`；道具已发布且映射、单价与套餐一致，支付 `env=0`
 - [ ] 微信支付后台配置公网回调 `https://api.modouyu.top/pay/wechat/notify`，GET 验签与 POST 安全模式推送均到达 backend
 - [ ] `python -m app.init_db` 成功，27 张表与唯一索引齐全（全新安装）
-- [ ] 存量环境按顺序执行 `server/sql/migrate_p2_report_tasks.sql` → `migrate_p3_analysis.sql` → `migrate_p4_workspaces.sql` → `migrate_p5_web_tickets.sql` → `migrate_p6_notifications.sql` → `migrate_p6_heartbeat.sql` → `migrate_p7_notify_scope.sql` → `migrate_p8_analysis_workspace.sql` → `migrate_p9_analysis_comparisons.sql` → `migrate_p10_log_archive.sql` → `migrate_p11_home_banners.sql` → `migrate_p12_banner_stats.sql` → `migrate_p13_billing.sql` → `migrate_p16_virtual_payment.sql`（均幂等，脚本末尾自检数字需符合 README 说明）
+- [ ] 存量环境按顺序执行 `server/sql/migrate_p2_report_tasks.sql` → `migrate_p3_analysis.sql` → `migrate_p4_workspaces.sql` → `migrate_p5_web_tickets.sql` → `migrate_p6_notifications.sql` → `migrate_p6_heartbeat.sql` → `migrate_p7_notify_scope.sql` → `migrate_p8_analysis_workspace.sql` → `migrate_p9_analysis_comparisons.sql` → `migrate_p10_log_archive.sql` → `migrate_p10_heartbeat_metrics.sql` → `migrate_p11_home_banners.sql` → `migrate_p12_banner_stats.sql` → `migrate_p13_billing.sql` → `migrate_p16_virtual_payment.sql`（均幂等，脚本末尾自检数字需符合 README 说明）
 - [ ] P16 迁移后核对 `p16_tables=2`、`invalid_order_statuses=0`，并检查订单唯一键、查单/重放索引与订阅基线空间唯一键
+- [ ] P11/P12 迁移后核对 `home_banners_exists=1`、`uk_home_banner_slot_exists=1`、`home_banners_seeded=3`、`banner_daily_stats_exists=1`、`uk_banner_stat_date_columns=2`
+- [ ] 公网 `GET /marketing/home-banners` 返回后端 JSON，`POST /marketing/banner-events` 不再被 Web 静态站点接管
 - [ ] P4 迁移后核对：`teams_without_workspace=0`、四张子表 `*_null_workspace=0`、`workspace_count=team_count`、`departments_depth_over_3=0`
 - [ ] P5 迁移后核对 `web_login_tickets_exists=1`
 - [ ] P6 迁移后核对 `notification_tables_exists=2`、`uk_notify_dedupe_exists=3`、`uk_notification_setting_exists=3`
@@ -583,9 +603,9 @@ npm run build               # 类型检查 + 产物 web/dist/
 - [ ] 微信公众平台配置 **request 合法域名**
 - [ ] 小程序已发布包含 `pages/login-confirm/login-confirm` 的版本
 - [ ] `web/.env.local` 配 `VITE_API_BASE=https://api.modouyu.top`（同源可留空），`npm run build` 通过，`web/dist` 部署到 `/var/www/jinribao-admin`（`api.modouyu.top` 的 Nginx SPA 回退）
-- [ ] Nginx 终止 TLS + gunicorn/systemd 托管，`/health` 可访问
+- [ ] Nginx 终止 TLS + gunicorn/systemd 托管，生产配置统一使用 `server/deploy/nginx-full.conf`（含 `/api`、`/auth/`、`/marketing/`、`/pay/wechat/notify` 与 SPA 回退）；旧 `nginx.conf` / `nginx-http-only.conf` 已删除；`/health` 可访问
 - [ ] `python -m pytest -q` 通过；`bash server/finish.sh` 的验证项全部通过
-- [ ] 按 [§16 真机联调清单](#16-真机联调清单已执行) 复核 T0–T20
+- [ ] 按 [§16 真机联调清单](#16-真机联调清单) 复核 T0–T21（T21 待执行）
 
 ---
 
@@ -598,13 +618,13 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 名称一致性 | 检索历史项目名字面（模式见 `server/finish.sh` 验证 5） | 活跃代码中 0 命中 |
 | Python 语法 | `python -m compileall -q server/app server/tests` | 全通过 |
 | Python 静态检查 | `cd server && python -m ruff check app tests && python3 -m mypy app`（即 finish.sh 验证 7） | 0 error；未安装 dev 依赖时该步跳过 |
-| 前端/小程序语法 | `find app.js utils pages components -name '*.js' -exec node --check {} \;`（即 finish.sh 验证 4） | 29 个文件全通过 |
+| 前端/小程序语法 | `find app.js utils pages components -name '*.js' -exec node --check {} \;`（即 finish.sh 验证 4） | 31 个文件全通过 |
 | 小程序样式口径 | `node .github/scripts/check-mini-program-styles.js` | WXSS 导入闭环、token 定义/引用、颜色 fallback、JS 展示颜色、原生配置映射一致 |
 | Web 类型检查 | `cd web && npm run type-check` | `vue-tsc --noEmit` 0 error |
-| Web 单元测试 | `cd web && npm test`（即 finish.sh 验证 8） | 5 个文件 31 项通过：`client` 请求/401/导出端点、`date` 本地日期与跨月跨年、`auth` 登录态、`templateFields` 字段校验与历史字段兼容、`departments` 部门树 |
+| Web 单元测试 | `cd web && npm test`（即 finish.sh 验证 8） | 6 个文件 35 项通过：`client` 请求/401/导出端点、`date` 本地日期与跨月跨年、`auth` 登录态、`templateFields` 字段校验与历史字段兼容、`departments` 部门树、`BillingView` 空间切换订单隔离 |
 | 安全响应头与限制 | `curl -sI .../health`；连续 21 次 `/auth/login`；发送 >1MB 定长或 chunked 请求体 | 响应含 `nosniff` / `DENY` / `no-store`（HTTPS 含 HSTS）；第 21 次返回 429 且带 CORS 头；超限返回 413 |
 | 单测 | `cd server && python -m pytest -q` | 全通过 |
-| DB 集成测试（可选） | 起一次性 MySQL 后 `TEST_MYSQL_URL=mysql://root:test@127.0.0.1:3308/jinribao_it python -m pytest -q tests/test_db_integration.py`（命令见 `server/README.md`） | 断言覆盖：schema 27 表、p2–p16 迁移各跑两次仍成功、关键唯一索引列顺序、通知去重按团队隔离、订阅设置只留一行、分析任务空间列与索引、对比幂等键、P10 归档表索引、P11 Banner slot 唯一键、P12 `(banner_id, stat_date)` 唯一键、P13 套餐 `code` 与订阅 `workspace_id` 唯一键、P16 订单/平台单号唯一键与订阅基线索引；未设置变量时自动跳过 |
+| DB 集成测试（可选） | 起一次性 MySQL 后 `TEST_MYSQL_URL=mysql://root:test@127.0.0.1:3308/jinribao_it python -m pytest -q tests/test_db_integration.py`（命令见 `server/README.md`） | 断言覆盖：schema 27 表、p2–p16 迁移各跑两次仍成功、关键唯一索引列顺序、通知去重按团队隔离、订阅设置只留一行、分析任务空间列与索引、对比幂等键、P10 归档表索引、P10 心跳指标列、P11 Banner slot 唯一键、P12 `(banner_id, stat_date)` 唯一键、P13 套餐 `code` 与订阅 `workspace_id` 唯一键、P16 订单/平台单号唯一键与订阅基线索引；未设置变量时自动跳过 |
 | 小程序语法 | 关键 JS 逐文件 `node --check` | 全通过 |
 | 字段/时间/幂等 | 见 §6 | 格式不变、唯一索引存在 |
 | 业务单测 | `cd server && python -m pytest -q` | 含发布生效日、多空间、停用成员与空间 owner 保护、提交字段复核、补录窗口、分页 SQL、预览权限、版本号并发等流程用例 |
@@ -615,6 +635,7 @@ npm run build               # 类型检查 + 产物 web/dist/
 | B4 模板 Diff/字典 | `cd server && python -m pytest -q tests/test_template_diff.py` | 字段新增/删除/修改、元信息变更、同模板校验、权限、字段字典冲突与使用计数 |
 | P13 套餐与席位 | `cd server && python -m pytest -q tests/test_billing.py` | 状态到期推导、试用结束、席位覆盖优先、满员拒绝、已占席放行、无订阅回退 free |
 | P14 平台套餐与到期提醒 | `cd server && python -m pytest -q tests/test_billing.py` | 平台管理员白名单、套餐/订阅只读总览、到期天数与剩余天数、到期提醒收件人与去重键 |
+| 调度时区 | `cd server && python -m pytest -q tests/test_scheduler_tz.py` | fixed 模式全部 cron 显式使用 `SCHEDULER_TZ`；legacy 可回滚；`next_run_time`/trigger 不一致记录 error 心跳；fail-fast 可退出 |
 | P16 微信小程序虚拟支付 | `cd server && python -m pytest -q tests/test_billing_orders.py` | 签名与 env=0、月数白名单、2/3/4 发货、6 关闭、8 整单退款、部分退款告警保留权益、回调验签解密、5 分钟查单与补发、Web 只读及小程序专属权限 |
 | Web 构建 | `cd web && npm run build` | 类型检查与构建通过 |
 | 跳转方式 | 检索 `navigateTo.*pages/index/index` | 0 命中（index 是 tabBar 页，必须用 `switchTab`） |
@@ -624,7 +645,7 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 死字段 | 检索 `hasTeam` / `myTeams` / `ignoreScope` | 仅历史注释可命中，代码 0 命中 |
 
 > `server/finish.sh` 为**纯验证脚本**：一次跑完 8 项验证（依赖预检 / compileall / pytest / `node --check` / 残留与名称一致性 / 首次启动配置自检 / `ruff` + `mypy` / Web `vitest`），任一失败项汇总为 `FAIL=1` 退出码；只验证，不修改或删除任何文件，`--verify-only` 为兼容旧用法的等价参数。`ruff`/`mypy` 或 `web/node_modules` 缺失时对应项提示跳过，不判失败。
-> 最近一次验证（`bash server/finish.sh`）：8/8 通过（验证 5 仅剩 `.trae/documents` 已知误报）；服务端 `279 passed, 8 skipped`，Web `vitest` `31 passed`，`ruff` + `mypy` 全通过。
+> 最近一次验证（`bash server/finish.sh`）：8/8 通过；服务端 `325 passed, 10 skipped`，Web `vitest` `35 passed`，`ruff` + `mypy` 全通过。`docs/archive/` 为历史存档，不参与当前名称一致性判定。
 > 契约对账口径：前端 68 个 action ↔ 后端 68 个 `HANDLERS`；云开发引用、旧名称与死字段在活跃代码中均为 0 命中。
 
 ---
@@ -649,6 +670,7 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 云开发调用层 | `utils/cloud.js`、`utils/cloud-config.js` | 已删除 |
 | 云环境/云函数 | `cloudbaserc.json`、`cloudfunctions/**`、`.cloudbase/container/debug.json` | 已删除 |
 | 过时规则目录 | `rules/`、`codebuddy-plugin/` | 已删除（整目录） |
+| 旧 Nginx 配置 | `server/deploy/nginx.conf`、`server/deploy/nginx-http-only.conf` | 已删除；生产统一使用 `server/deploy/nginx-full.conf` |
 | **保留并改写** | `CODEBUDDY.md` | 已从 CloudBase 规则改写为**自有服务端开发约定**（§0 强制约束），是防止后续开发跑偏的关键入口，**务必保留** |
 
 `project.config.json` → `packOptions.ignore` 保留 `server` / `docs` / `web` / `.github` / `.trae` / `.codebuddy` / `.DS_Store` / `README.md` / `CODEBUDDY.md` 等排除项（这些是源码与文档，不属于小程序包内容）。
@@ -698,10 +720,18 @@ npm run build               # 类型检查 + 产物 web/dist/
 | 2026-12-08 | P13 套餐与席位：新增 `plans`（code 唯一，种子 legacy/free/pro/enterprise）与 `workspace_subscriptions`（workspace_id 唯一）两表，P13 迁移把存量空间回填 legacy、无订阅回退 free；`services/billing.py` 单点实现生效套餐、权益、席位用量与校验；`joinTeam` 接入席位上限校验；Web 新增「套餐与席位」页（状态/到期/席位进度/权益） |
 | 2026-12-08 | P14 平台套餐/订阅总览与到期提醒：新增 `PLATFORM_ADMIN_UIDS` 白名单及套餐目录、跨空间订阅总览；Web「套餐与席位」增加平台只读页签、到期横幅与剩余天数；新增第五类通知 `subscription_expiry` 与 `WX_TMPL_SUBSCRIPTION_EXPIRY`，调度每日 `SUBSCRIPTION_REMIND_TIME` 扫描未来 7 天内到期订阅，按「用户 + 空间 + 截止日期」去重并复用小程序订阅授权；无新增表 |
 | 2026-12-09 | P16 微信小程序虚拟支付：新增 `billing_orders` / `billing_subscription_baselines` 与 `migrate_p16_virtual_payment.sql` / `migrate_p16_virtual_payment_rollback.sql`（27 张表）；套餐、订阅、订单 Web 全部只读，新增 `listBillingOrders` / `createBillingOrder` / `getBillingOrder` 订单 action（总数 68）；一次性购买 1/3/6/12 个月，Android 与 iOS Apple IAP 共用服务端订单，支付 env 固定 0；新增六项 `PAY_*` 配置、公网安全模式回调与每 5 分钟查单补发；平台 2/3/4 发货、6 关闭、8 整单退款，部分退款告警并保留权益 |
+| 2026-12-10 | P11/P12 签收核查：22 项 Banner 聚焦测试及真实 MySQL 迁移集成回归通过，完成代码与本地测试签收。生产只读确认 `home_banners` / `banner_daily_stats` 已存在，Banner 共 3 条且均启用，统计表为 0 行；后端直连 `GET /marketing/home-banners` 返回 200，公网同路径仍被 SPA 接管。按本轮授权仅更新本地文件，未执行生产备份落盘、迁移复跑、Nginx 修改或 reload；生产落地与公网验收保留为待办，不核销 |
+| 2026-12-10 | P10 生产只读核查：确认 `audit_logs_archive` / `notification_logs_archive` 共 2 张、scheduler 镜像与运行进程含 `p10_retention`、P6/P7 就绪、心跳 `ok`、180 天前过期行均为 0；生成生产库备份 `jinribao_pre_p10_verify_20261210_175257.sql.gz`。同时发现 P6/P13 的 `CronTrigger` 未显式传时区，实际按容器 UTC 执行，已登记待独立修复；本轮未改代码、未重启服务 |
+| 2026-12-10 | 心跳增强与健康接口：`scheduler_heartbeats` 新增 `tz` / `expected_run_at` / `duration_ms` / `archived_count` / `source_deleted_count` / `consecutive_failures` / `zero_archive_days`；新增 `GET /internal/scheduler/health`（`X-Internal-Token`）；实现连续失败、时区漂移、执行偏离、归档不一致/单批上限、长期零归档 6 类告警；新增幂等迁移 `migrate_p10_heartbeat_metrics.sql` 与 9 项健康/告警测试 |
+| 2026-12-10 | 调度时区统一：新增 `CronJobSpec` / `register_cron_job`，P6/P13/P10 的 cron 全部显式传 `SCHEDULER_TZ`；新增 `validate_job_timezones` 启动自检与 `scheduler_tz_check` 心跳；新增 `SCHEDULER_CRON_TZ_MODE=legacy` 回滚开关与 `SCHEDULER_TZ_FAIL_FAST`；修复 P6/P13 因 `CronTrigger` 未传时区而按容器 UTC 执行的问题；新增 8 项调度时区测试 |
+| 2026-12-10 | 文档整理与口径统一：删除 P15 失效计划，历史计划归档到 `docs/archive/`，新增 `docs/PROJECT_STATUS.md` 遗留台账；统一 68 个 action、服务端 325 项测试、Web 6 文件 35 项、P0–P16 + G0–G2 阶段范围与端点清单；删除旧 `nginx.conf` / `nginx-http-only.conf`，生产配置收敛为 `nginx-full.conf`；未执行任何生产写入或部署 |
+| 2026-12-10 | P11 开发收口：`/marketing/home-banners` 响应体文档修正为 `data.banners`；`link_type` 全链路收敛为 `none/page`（schema/migrate 注释、后端校验文案、数据模型文档一致），`web/contact` 明确拒绝并另立需求；补契约测试（响应结构、允许值集合、`page` 缺值拒绝）；新增运营配图要求说明与生产 Nginx 变更 runbook `docs/release/p11-banner-nginx-runbook.md`；未执行任何生产变更 |
 
 ---
 
-## 16. 真机联调清单（已执行）
+## 16. 真机联调清单
+
+> T0–T20 已执行；T21 待执行。
 
 > 2026-11-27：当时已按下列场景完成真机联调。页面路由调整为「首页功能介绍 → 登录 / 注册页 → 填报页」，原首页填报逻辑整体迁移到 `pages/report/report`，其余页面通过跳转进入填报页。
 > 2026-12-01：UI 改版、权限调整与死代码清理后，已使用微信开发者工具真机调试按本清单 T0–T20 重新回归，全部通过。
@@ -722,7 +752,7 @@ npm run build               # 类型检查 + 产物 web/dist/
 | T10 | 并发发版 | 两个管理员同时基于同一版本点「发新版本」 | 版本号顺延不撞唯一键，两者均成功 | P2-6 |
 | T11 | 停用成员 | 管理员停用某成员 → 该成员切到 profile | 明确显示「你已被管理员停用」，退出按钮仍可见可点 | P1 停用出口 |
 | T12 | 登录过期 | 改 `JWT_SECRET` 或等 token 过期后触发任意请求 | 回到登录页，不出现空壳主界面 | P1 401 错误态 |
-| T13 | 迁移与验证 | 存量库按 P2 → P3 → P4 → P5 → P6 → P7 → P8 顺序执行迁移并核对自检数字；终端执行 `bash server/finish.sh` | 迁移自检数字符合 README 说明（P4 的 `*_null_workspace=0`、P5 的 `web_login_tickets_exists=1`、P6 的 `notification_tables_exists=2`、P7 的 `backfill_pending_rows=0`、P8 的 `analysis_workspace_column_exists=1`）；8 项验证全绿、退出码 `FAIL=0` | 本轮清理 |
+| T13 | 迁移与验证 | 存量库按 P2 → P3 → … → P16 顺序执行迁移并核对自检数字；终端执行 `bash server/finish.sh` | 迁移自检数字符合 `server/README.md` 说明（含 P4 `*_null_workspace=0`、P5 `web_login_tickets_exists=1`、P6 `notification_tables_exists=2`、P7/P8 `backfill_pending_rows=0`、P16 `p16_tables=2`）；8 项验证全绿、退出码 `FAIL=0` | 本轮清理 |
 | T14 | 只读成员 | 空间管理员把某成员设为 viewer → 该成员登录 | 可看填报页/记录/模板/历史；提交、建模板、建任务均被拒「只读成员不能进行此操作」 | P4 viewer |
 | T15 | 部门层级 | 空间内连续建 3 级部门 → 尝试建第 4 级 → 尝试把上级部门拖到自己的下级 | 第 4 级被拒「部门最多 3 级」；环路移动被拒「不能把部门移动到自己的下级」 | P4 部门 |
 | T16 | 跨空间越权 | 用 A 空间账号直接请求 B 空间团队的 `teamId`（改包或改用例） | 读、写均返回业务错误，不泄露 B 空间数据 | P4 隔离 |
@@ -733,4 +763,5 @@ npm run build               # 类型检查 + 产物 web/dist/
 | T21 | 通知设置与记录 | 小程序「我的 → 通知设置」查看五类开关与模板状态，关闭一类后触发提醒；Web「通知记录」按类型/状态筛选 | 设置落库并影响发送；未配置模板显示未配置；Web 可看到 sent/skipped/failed 与原因 | 批次 A 通知闭环 / P14 |
 
 > T13 的输出建议整段贴回对话，便于按具体报错逐条收尾。
+> T21 尚未执行真机回归；P16 的微信开发者工具预览、真机与真实扣款另见 `docs/release/p16-virtual-payment-checklist.md`，不得用自动化结果替代。
 
