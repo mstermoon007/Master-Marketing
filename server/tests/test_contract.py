@@ -451,3 +451,26 @@ def test_publish_resolves_concurrent_version_conflict(monkeypatch):
     assert result["version"] == 4
     assert updates[0][1]["version"] == 4
     assert result["effective_from"] == "2026-12-01"
+
+
+# ---- P15 防回退（个人收款码与人工审核已停止，由 P16 虚拟支付替代）----
+
+P15_FORBIDDEN_MARKERS = ("qr", "receipt", "manualreview", "offlinepay")
+
+
+def test_p15_stopped_has_no_active_action_or_route():
+    """P15 已停止：action 与路由中不得再出现收款码/人工审核类活动入口。"""
+    offenders = sorted(
+        name for name in HANDLERS
+        if any(marker in name.lower() for marker in P15_FORBIDDEN_MARKERS)
+    )
+    assert offenders == []
+
+    from app import main
+
+    p15_routes = sorted(
+        route.path for route in main.app.routes
+        if any(marker in getattr(route, "path", "").lower()
+               for marker in ("qr", "receipt"))
+    )
+    assert p15_routes == []

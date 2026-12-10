@@ -62,7 +62,7 @@ Web 管理后台 web/（Vue 3 + Vite + Element Plus + Pinia）
 
 ## 当前状态
 
-- 本地应用版本 `2.0.0`，分支 `feature/p16-virtual-payment`；服务端 325 项测试、Web 35 项测试通过。
+- 本地应用版本 `2.0.0`，分支 `feature/p16-virtual-payment`；服务端 335 项测试、Web 35 项测试通过。
 - P16 代码已完成，但生产迁移、部署、远端推送、提审与真实扣款均未执行，需分别授权。
 - P10 已上线并完成只读核查（归档表 2、P10 作业在运行、心跳成功）；P11/P12/P14 的生产落地与 T21 真机回归仍未闭环。
 - 只读核查发现 P6/P13 的 cron 任务曾按容器 UTC 执行，与 `SCHEDULER_TZ=Asia/Shanghai` 不一致；代码已统一为显式时区注册，生产待发布验证。详见 [`docs/PROJECT_STATUS.md`](docs/PROJECT_STATUS.md)。
