@@ -10,7 +10,7 @@
 |---|---|
 | 代码分支 | `feature/p16-virtual-payment` |
 | 本地 HEAD | `fe837db`（`fix(banner): 收敛跳转类型为 none/page 并固化公开响应契约`） |
-| 应用版本 | `2.0.0`（`server/app/main.py` 的 `APP_VERSION`，`/health` 同源） |
+| 应用版本 | `3.0.0`（`server/app/main.py` 的 `APP_VERSION`，`/health` 同源） |
 | 动作 / 页面 / 数据表 | 68 个 action / 18 个小程序页面 / 本地 schema 27 张表；生产当前 25 张（P16 两张表未部署） |
 | 本地验证 | 服务端 `335 passed`（非 MySQL）+ `14` 项真实 MySQL 集成测试（未设 `TEST_MYSQL_URL` 时跳过）；Web `6 个测试文件 / 35 项`；`ruff` + `mypy` 通过；`bash server/finish.sh` 8/8 通过 |
 | 生产版本 | `2.0.0`；据 2026-12-10 只读核查，最后更新时间 `2026-12-08 22:18:28`；P10 归档表与调度作业已上线 |
@@ -103,7 +103,7 @@
 | **P6/P13 cron 任务时区错误** | `DAILY_REMIND_TIME=09:00`、`MISSING_REMIND_TIME=20:00`、`SUBSCRIPTION_REMIND_TIME=10:00` 实际按容器 UTC 执行，分别落到北京时间 17:00、次日 04:00、18:00 | **代码已修复**：统一 `register_cron_job` 显式传 `SCHEDULER_TZ`；生产仍运行旧镜像，待下一次发布验证 |
 | 调度告警未主动推送 | 6 类告警目前只在 `/internal/scheduler/health` 返回，需轮询才能发现 | 如需主动告警，接现有 `WX_TMPL_ANOMALY_ALERT` 或外部监控，单独批次 |
 | P16 发布说明仍为草稿 | 易被误读为已发布 | 发布记录只按实际授权与实跑结果填写 |
-| 本地与生产同为 `2.0.0` | 后续部署若未提升版本，`/health` 无法区分产物 | 发布时同步提升 `APP_VERSION` 并更新发布记录 |
+| 本地 `3.0.0` / 生产 `2.0.0` | 生产部署前 `/health` 仍报旧版本；部署后需核对版本与镜像 tag 一致 | 集中部署（6C）后核对 `/health` 返回 `3.0.0` |
 | `migrate_p10_heartbeat_metrics.sql` 无回滚脚本 | 迁移失败时只能前向修复或手工 `DROP COLUMN` | 已登记；执行前备份，必要时补回滚 DDL |
 | 历史文档数字过期 | 误把旧 action / 测试数字当现状 | 历史文档已归档到 [`archive/`](archive/README.md)，现行数字以本文与开发文档为准 |
 

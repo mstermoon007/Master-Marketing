@@ -1,7 +1,7 @@
 # MDY报数 · 开发文档
 
 > 版本：2.3（自有服务器架构 + P16 虚拟支付）｜更新日期：2026-12-10
-> 应用版本：`2.0.0`（`server/app/main.py` 的 `APP_VERSION`）｜项目状态与遗留台账：[`PROJECT_STATUS.md`](PROJECT_STATUS.md)
+> 应用版本：`3.0.0`（`server/app/main.py` 的 `APP_VERSION`）｜项目状态与遗留台账：[`PROJECT_STATUS.md`](PROJECT_STATUS.md)
 > 适用代码：小程序前端根目录 + `server/` 服务端工程。本文是技术契约唯一开发依据；`CODEBUDDY.md` 已改写为自有服务端开发约定（强制约束仍有效）；`rules/`、`codebuddy-plugin/` 为旧 CloudBase 脚手架残留，**已物理删除**（见 §14）。
 
 ---
@@ -180,7 +180,7 @@ wx.login → code → POST /auth/login → 服务端 jscode2session(AppID+AppSec
 | `/api/export/report` | POST | Bearer（小程序或 Web） | `{"type":"team/personal/ranking/compare", ...}` | xlsx 二进制流；类型与参数见 §4.3 报表导出 |
 | `/marketing/home-banners` | GET | 无 | — | `{"ok":true,"data":{"banners":[...]}}`；启用中、上下线窗口内、最多 3 条；公开字段仅 `id/slot/title/description/image_url/link_type/link_value/is_ad` |
 | `/marketing/banner-events` | POST | 无 | `{"bannerId","event":"impression/click"}` | `{"ok":true,"data":{"tracked":true/false}}`；失败静默，不落用户标识 |
-| `/health` | GET | 无 | — | `{"ok":true,"service":"jinribao","version":"2.0.0"}` |
+| `/health` | GET | 无 | — | `{"ok":true,"service":"jinribao","version":"3.0.0"}` |
 | `/internal/scheduler/health` | GET | `X-Internal-Token` | — | 每个 job 的 `id` / `next_run_at` / `tz` / `last_status` / `last_run_at`，附 `duration_ms`、归档计数与 `alerts`；仅内网调用 |
 | `/pay/wechat/notify` | GET / POST | 微信消息签名 | GET 验证 echostr；POST 为安全模式加密 XML | GET 原样返回 echostr；POST 返回 XML `ErrCode`，失败允许平台重试 |
 

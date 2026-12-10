@@ -34,7 +34,7 @@ from .services import home_banners as home_banner_service
 
 logger = logging.getLogger("jinribao")
 
-APP_VERSION = "2.0.0"
+APP_VERSION = "3.0.0"
 TICKET_TTL_SECONDS = 300
 _TICKET_RE = re.compile(r"^[0-9a-f]{32}$")
 _web_origins = [config.WEB_ORIGIN, "http://localhost:5173", "http://127.0.0.1:5173"]
