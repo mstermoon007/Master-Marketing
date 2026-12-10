@@ -1,7 +1,7 @@
 # P5 Web 管理后台实施计划
 
 > **历史实施计划存档**：当前口径以 `README.md` 与 `docs/DEVELOPMENT.md` 为准；Web 与 API 同域 `https://api.modouyu.top/`，空间 owner/admin 或团队 owner/manager 可登录。
-> 依据 `docs/UPGRADE_PLAN.md` §3.3 / §6.1 / §7 P5，结合 P4 已交付的组织模型。
+> 依据 `docs/archive/UPGRADE_PLAN.md` §3.3 / §6.1 / §7 P5，结合 P4 已交付的组织模型。
 > 已确认：Web 工程放当前仓库 `web/`；空间 owner/admin 或团队 owner/manager 可扫码登录；与 API 同域部署。
 
 ## 1. 目标与边界

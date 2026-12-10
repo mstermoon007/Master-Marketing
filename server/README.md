@@ -3,14 +3,14 @@
 自有服务端（Python 3 + FastAPI + MySQL 8），替代原微信云开发云函数。
 对外保持同一套 `action + payload` 契约，小程序端 18 个页面共用同一套 action。
 
-> 项目总览见 [`../README.md`](../README.md)，完整接口/数据表/回归清单见 [`../docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md)。
+> 项目总览见 [`../README.md`](../README.md)，完整接口/数据表/回归清单见 [`../docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md)，项目状态与遗留台账见 [`../docs/PROJECT_STATUS.md`](../docs/PROJECT_STATUS.md)。
 > 本文件只讲**服务端部署与运维**，接口与字段约定以开发文档为准。
 
 ## 目录
 
 | 路径 | 说明 |
 |---|---|
-| `app/main.py` | FastAPI 应用：`/auth/login`、`/auth/web/*`、`/api`、`/api/export/entries`、`/api/export/report`、`/health` |
+| `app/main.py` | FastAPI 应用：`/auth/login`、`/auth/web/*`、`/api`、`/api/export/entries`、`/api/export/report`、`/marketing/*`、`/pay/wechat/notify`、`/internal/scheduler/health`、`/health` |
 | `app/auth.py` | `code2session` + 小程序/Web 双 aud JWT 签发/验签 |
 | `app/config.py` | 环境变量 + 启动时密钥校验 |
 | `app/db.py` | MySQL 连接、字符串主键、JSON 列、标识符白名单 |
@@ -38,6 +38,7 @@
 | `sql/migrate_p9_analysis_comparisons_rollback.sql` | P9 回滚：仅删除 `analysis_comparisons`，不影响基础分析数据 |
 | `sql/migrate_p10_log_archive.sql` | P10 增量迁移：审计/通知日志归档表，配合每日保留清理（幂等） |
 | `sql/migrate_p10_log_archive_rollback.sql` | P10 回滚：仅删除两张归档表，主表数据不受影响 |
+| `sql/migrate_p10_heartbeat_metrics.sql` | P10 心跳增强：时区、预期/实际执行、耗时与归档计数（幂等，依赖 P6 心跳表） |
 | `sql/migrate_p11_home_banners.sql` | P11 增量迁移：首页 3 图 Banner 表 + 3 条默认推介（幂等） |
 | `sql/migrate_p11_home_banners_rollback.sql` | P11 回滚：仅删除 `home_banners`，首页回落到小程序内置兜底内容 |
 | `sql/migrate_p12_banner_stats.sql` | P12 增量迁移：Banner 每日曝光/点击统计表（幂等，依赖 P11） |
@@ -47,6 +48,7 @@
 | `sql/migrate_p16_virtual_payment.sql` | P16 增量迁移：虚拟支付订单与首次订阅基线表（幂等，依赖 P13） |
 | `sql/migrate_p16_virtual_payment_rollback.sql` | P16 回滚：删除订单与订阅基线表，不自动回滚已开通订阅（有损） |
 | `tests/` | 契约、鉴权与业务流程单元测试（不依赖真实 MySQL）；`test_db_integration.py` 为可选真实 MySQL 集成测试 |
+| `deploy/nginx-full.conf` | **唯一生产 Nginx 配置**：`/api`、`/auth/`、`/marketing/`、`/pay/wechat/notify` 与 SPA 回退；旧 `nginx.conf` / `nginx-http-only.conf` 已删除 |
 | `finish.sh` | 8 项验证（项目根执行）；只验证，不修改或删除任何文件 |
 
 ## 部署步骤
@@ -125,6 +127,10 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
 docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
   < sql/migrate_p10_log_archive.sql
 
+# P10 心跳增强：时区、预期/实际执行、耗时与归档计数（可重复执行）
+docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
+  < sql/migrate_p10_heartbeat_metrics.sql
+
 # P11：首页 3 图 Banner 表与默认推介（可独立执行）
 docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
   < sql/migrate_p11_home_banners.sql
@@ -142,7 +148,7 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
   < sql/migrate_p16_virtual_payment.sql
 ```
 
-- P11/P12 上线还需把 `deploy/nginx.conf`（或 `nginx-full.conf`）里新增的 `/marketing/` 反代同步到线上并 `nginx -t && systemctl reload nginx`；否则公开 Banner 查询与埋点接口会被 Web 静态站点的 `location /` 接管。
+- P11/P12 上线还需把 `deploy/nginx-full.conf` 里新增的 `/marketing/` 反代同步到线上并 `nginx -t && systemctl reload nginx`；否则公开 Banner 查询与埋点接口会被 Web 静态站点的 `location /` 接管。
 
 - 上述增量脚本均幂等：重复执行不报错、不丢数据，可在部署流水线里反复跑。
 - 脚本末尾自带部署自检 `SELECT`：
@@ -173,6 +179,23 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
 - 自检数字不符即视为迁移未生效，先排查再启动服务。
 - 非 Docker 部署把 `docker compose exec -T mysql mysql ...` 换成 `mysql -h <host> -u <user> -p <db>` 即可，脚本内含 `SET NAMES utf8mb4;`。
 
+## 调度健康检查（内部只读）
+
+1. 先执行 `sql/migrate_p10_heartbeat_metrics.sql`，自检 `heartbeat_metric_columns` 应为 `7`。
+2. 在 `.env` 设置 `INTERNAL_HEALTH_TOKEN=<随机长串>`，重建 backend；接口不对公网开放，建议只从 `127.0.0.1:8001` 或内网调用：
+   ```bash
+   curl -sS -H "X-Internal-Token: $INTERNAL_HEALTH_TOKEN" \
+     http://127.0.0.1:8001/internal/scheduler/health
+   ```
+3. 返回每个作业的 `id`、`next_run_at`、`tz`、`last_status`、`last_run_at`，并附带 `duration_ms`、`archived_count`、`source_deleted_count`、`consecutive_failures`、`zero_archive_days` 与 `alerts`。
+4. 告警项：连续 2 次心跳失败、时区漂移、执行偏离超过 10 分钟、归档新增数 > 源表减少数（归档了未清理；幂等恢复 `archived < deleted` 不告警）、单批达到 `RETENTION_BATCH_SIZE`、连续 `SCHEDULER_ZERO_ARCHIVE_DAYS` 天零归档且仍有过期数据。
+5. 数据库验收（实际列名是 `last_status`，作业标识用 `job_id`）：
+   ```sql
+   SELECT job_id, job_name, last_status, last_run_at, next_run_at, tz
+   FROM scheduler_heartbeats
+   WHERE job_id IN ('p6_daily_remind', 'p6_missing_remind',
+                    'p13_subscription_remind', 'p10_retention');
+   ```
 
 ## 真实 MySQL 集成测试（可选）
 
@@ -210,7 +233,8 @@ docker stop jinribao_it_mysql
 | `PAY_QUERY_BATCH_SIZE` | 每轮查单数量，默认 `100`，有效范围 `1～500` |
 
 - Compose 的 backend 仅透传除 `PAY_QUERY_BATCH_SIZE` 外的五个支付变量；scheduler 每 5 分钟执行 `p16_virtual_payment_sync`，因查单复用完整配置校验而接收全部六项。backend 固定 `SCHEDULER_ENABLED=0`，scheduler 固定为 `1`。
-- 公网消息推送地址固定为 **`https://api.modouyu.top/pay/wechat/notify`**：GET 用于签名验证，POST 接收安全模式加密事件；Nginx 必须将该路径转发到 backend。
+- 所有 cron 作业统一经 `register_cron_job` 注册；`fixed` 模式强制使用 `SCHEDULER_TZ`。`SCHEDULER_CRON_TZ_MODE=legacy` 仅用于回滚旧行为；`SCHEDULER_TZ_FAIL_FAST=1` 时启动时区自检不一致会直接退出。
+- 公网消息推送地址固定为 **`https://api.modouyu.top/pay/wechat/notify`**：GET 用于签名验证，POST 接收安全模式加密事件；生产 Nginx 统一使用 `server/deploy/nginx-full.conf`，其中 `location = /pay/wechat/notify` 必须转发到 backend。
 - 下单、查单和发货回执的支付 `env` 均由服务端固定为 `0`（现网），不提供沙箱开关。`PAY_APP_KEY`、Token、EncodingAESKey 不得进入小程序包或日志。
 
 ### 购买、发货与退款口径
@@ -230,7 +254,7 @@ docker stop jinribao_it_mysql
 cd web
 cp .env.example .env.local      # 生产：VITE_API_BASE=https://api.modouyu.top
 npm ci
-npm test                        # vitest 单测（31 项）
+npm test                        # vitest 单测（6 个文件 35 项）
 npm run build                   # 产物在 web/dist/
 ```
 
