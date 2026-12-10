@@ -1,335 +1,320 @@
-"""P15 套餐订单：金额计算、状态跃迁、续期口径与调度关闭。"""
-from datetime import datetime, timedelta, timezone
+"""P16 虚拟支付：整数分、签名、幂等发货、权益重放与权限反例。"""
+import base64
+import hashlib
+import hmac
+import struct
 
 import pytest
+from Crypto.Cipher import AES
 
 from app.handlers import BusinessError
 from app.handlers import billing as handler
 from app.services import billing_orders as bo
+from app.services import wechat
 
-PRO_PLAN = {"code": "pro", "name": "专业版", "price_month": 199,
+PRO_PLAN = {"code": "pro", "name": "专业版", "price_month": "199.00",
             "status": "active", "seat_limit": 50}
+PAID_AT = "2026-01-10T00:00:00.000Z"
 
 
 def _patch_create(monkeypatch, plan=PRO_PLAN, months=3):
     captured = {}
+    monkeypatch.setattr(bo.config, "PAY_PRODUCT_MAP", {"pro": "pro_month"})
 
     def fake_insert(conn, table, data):
         captured.update(data)
         captured["table"] = table
-        return "order-id"
+        return data["id"]
 
     monkeypatch.setattr(bo.db, "insert", fake_insert)
     monkeypatch.setattr(bo, "get_order", lambda conn, oid: dict(captured, id=oid))
     return bo.create_order(None, "W1", plan, months, "openid-owner")
 
 
-def test_create_order_calculates_amount_and_ttl(monkeypatch):
-    order = _patch_create(monkeypatch, PRO_PLAN, 3)
+def test_create_order_uses_integer_fen_and_virtual_product(monkeypatch):
+    order = _patch_create(monkeypatch)
     assert order["table"] == "billing_orders"
-    assert order["plan_code"] == "pro"
-    assert order["months"] == 3
-    assert order["amount"] == 597.0
+    assert order["product_id"] == "pro_month"
+    assert order["unit_price_fen"] == 19900
+    assert order["total_amount_fen"] == 59700
     assert order["status"] == "pending"
-    assert order["channel"] == "wechat_personal"
-    assert order["expires_at"].endswith("Z")
+    assert order["env"] == 0
+    assert order["attach"].endswith(order["order_no"])
+    assert "expires_at" not in order
+    assert "amount" not in order
 
 
-def test_serialize_maps_snake_case_to_camel(monkeypatch):
-    row = {
-        "id": "o1", "order_no": "BO1", "workspace_id": "W1",
-        "plan_code": "pro", "plan_name": "专业版", "months": 1,
-        "amount": "199.00", "status": "reviewing", "channel": "wechat_personal",
-        "proof_text": "4200001", "created_at": "2026-12-08T00:00:00.000Z",
-    }
+def test_price_must_be_positive_whole_fen():
+    with pytest.raises(BusinessError, match="整数分"):
+        bo.price_fen(dict(PRO_PLAN, price_month="0.001"))
+    with pytest.raises(BusinessError, match="整数分"):
+        bo.price_fen(dict(PRO_PLAN, price_month=0))
+
+
+def test_serialize_exposes_readonly_provider_fields():
+    row = {"id": "o1", "order_no": "BO1", "workspace_id": "W1",
+           "plan_code": "pro", "plan_name": "专业版", "months": 1,
+           "unit_price_fen": 19900, "total_amount_fen": 19900,
+           "status": "delivered", "wx_order_id": "WX1", "provider_status": 4,
+           "paid_at": PAID_AT, "created_at": PAID_AT}
     data = bo.serialize(row)
     assert data["orderNo"] == "BO1"
-    assert data["workspaceId"] == "W1"
-    assert data["amount"] == 199.0
-    assert data["proofText"] == "4200001"
+    assert data["totalAmountFen"] == 19900
+    assert data["wxOrderId"] == "WX1"
+    assert data["paidAt"] == PAID_AT
+    assert data["status"] == "delivered"
 
 
 def test_order_no_shape():
     number = bo.gen_order_no()
-    assert number.startswith("BO")
-    assert len(number) == 22
+    assert number.startswith("BO") and len(number) == 22
 
 
-def test_submit_proof_only_pending(monkeypatch):
-    captured = {}
-
-    def fake_execute(conn, sql, args=None):
-        captured["sql"] = sql
-        captured["args"] = args
-        return 1
-
-    monkeypatch.setattr(bo.db, "execute", fake_execute)
-    monkeypatch.setattr(bo.db, "now_iso", lambda: "2026-12-08T00:00:00.000Z")
-    assert bo.submit_proof(None, "o1", "4200001", None) == 1
-    assert "`status` = 'pending'" in captured["sql"]
-    assert captured["args"][0] == "4200001"
-    assert captured["args"][-1] == "o1"
-
-
-def test_approve_extends_existing_unexpired_subscription(monkeypatch):
-    now = datetime.now(timezone.utc)
-    deadline = bo._format(now.replace(microsecond=0) + timedelta(days=10))
+def test_apply_paid_order_extends_valid_same_plan_and_keeps_seats():
     current = {"plan_code": "pro", "status": "active", "seat_limit": 20,
-               "started_at": "2026-06-01T00:00:00.000Z",
-               "expires_at": deadline}
-    monkeypatch.setattr(bo.db, "execute", lambda *a, **k: 1)
-    monkeypatch.setattr(bo.db, "now_iso", lambda: "2026-12-08T00:00:00.000Z")
-    monkeypatch.setattr(bo.billing, "get_subscription", lambda conn, ws: current)
-    monkeypatch.setattr(bo.billing, "resolve_status", lambda sub: "active")
-    monkeypatch.setattr(bo.billing, "subscription_deadline",
-                        lambda sub: sub.get("expires_at"))
-    saved = {}
-
-    def fake_save(conn, ws, values, actor):
-        saved.update(values)
-        return values
-
-    monkeypatch.setattr(bo.billing, "save_subscription", fake_save)
-
-    order = {"id": "o1", "order_no": "BO1", "workspace_id": "W1",
-             "plan_code": "pro", "months": 1}
-    assert bo.approve_order(None, order, "admin", None) is not None
-    expected = bo._format(bo._add_months(bo._parse_iso(deadline), 1))
-    assert saved["expires_at"] == expected
-    assert saved["started_at"] == "2026-06-01T00:00:00.000Z"
+               "started_at": "2025-12-01T00:00:00.000Z",
+               "expires_at": "2026-01-31T00:00:00.000Z"}
+    order = {"plan_code": "pro", "months": 1, "paid_at": PAID_AT, "order_no": "BO-A"}
+    saved = bo._apply_paid_order(current, order)
+    assert saved["expires_at"] == "2026-02-28T00:00:00.000Z"
+    assert saved["started_at"] == current["started_at"]
     assert saved["seat_limit"] == 20
-    assert saved["source"] == "wechat_personal"
-    assert saved["status"] == "active"
-    assert "BO1" in saved["note"]
+    assert saved["source"] == "wechat_virtual"
 
 
-def test_approve_restarts_after_expired_subscription(monkeypatch):
+def test_apply_paid_order_restarts_expired_at_original_payment_time():
     current = {"plan_code": "pro", "status": "active", "seat_limit": 20,
                "started_at": "2025-01-01T00:00:00.000Z",
                "expires_at": "2025-02-01T00:00:00.000Z"}
-    monkeypatch.setattr(bo.db, "execute", lambda *a, **k: 1)
-    monkeypatch.setattr(bo.db, "now_iso", lambda: "2026-12-08T00:00:00.000Z")
-    monkeypatch.setattr(bo.billing, "get_subscription", lambda conn, ws: current)
-    monkeypatch.setattr(bo.billing, "resolve_status", lambda sub: "expired")
-    monkeypatch.setattr(bo.billing, "subscription_deadline",
-                        lambda sub: sub.get("expires_at"))
+    saved = bo._apply_paid_order(current, {
+        "plan_code": "enterprise", "months": 3, "paid_at": PAID_AT, "order_no": "BO-B",
+    })
+    assert saved["started_at"] == PAID_AT
+    assert saved["expires_at"] == "2026-04-10T00:00:00.000Z"
+    assert saved["seat_limit"] is None
+
+
+def test_replay_after_middle_order_refund_keeps_later_payment_time(monkeypatch):
+    baseline = {"plan_code": "pro", "status": "active", "seat_limit": 20,
+                "started_at": "2025-12-01T00:00:00.000Z",
+                "expires_at": "2026-01-31T00:00:00.000Z",
+                "trial_ends_at": None, "source": "manual", "note": "原订阅"}
+    orders = [
+        {"order_no": "BO-A", "plan_code": "pro", "months": 1, "paid_at": PAID_AT},
+        # BO-B 已退款，不出现在重放集合；BO-C 仍按 2 月 15 日的支付时间计算。
+        {"order_no": "BO-C", "plan_code": "pro", "months": 1,
+         "paid_at": "2026-02-15T00:00:00.000Z"},
+    ]
+    monkeypatch.setattr(bo.db, "one", lambda *a: {"snapshot": baseline})
+    monkeypatch.setattr(bo.db, "query", lambda *a: orders)
     saved = {}
     monkeypatch.setattr(bo.billing, "save_subscription",
                         lambda conn, ws, values, actor: saved.update(values) or values)
-
-    order = {"id": "o1", "order_no": "BO2", "workspace_id": "W1",
-             "plan_code": "pro", "months": 1}
-    bo.approve_order(None, order, "admin", None)
-    assert saved["started_at"] == "2026-12-08T00:00:00.000Z"
-    # 从审核通过时间（当前时间）起算，日期与运行日相关，只校验格式
-    assert saved["expires_at"].endswith("Z")
-    expected = bo._format(bo._add_months(datetime.now(timezone.utc), 1))
-    assert saved["expires_at"][:10] in (expected[:10],)
+    bo.recalculate_subscription(None, "W1")
+    assert saved["expires_at"] == "2026-03-28T00:00:00.000Z"
+    assert saved["started_at"] == "2025-12-01T00:00:00.000Z"
+    assert saved["seat_limit"] == 20
 
 
-def test_approve_without_subscription_uses_now(monkeypatch):
-    monkeypatch.setattr(bo.db, "execute", lambda *a, **k: 1)
-    monkeypatch.setattr(bo.db, "now_iso", lambda: "2026-12-08T00:00:00.000Z")
-    monkeypatch.setattr(bo.billing, "get_subscription", lambda conn, ws: None)
-    monkeypatch.setattr(bo.billing, "resolve_status", lambda sub: "active")
-    saved = {}
-    monkeypatch.setattr(bo.billing, "save_subscription",
-                        lambda conn, ws, values, actor: saved.update(values) or values)
-
-    order = {"id": "o1", "order_no": "BO3", "workspace_id": "W1",
-             "plan_code": "pro", "months": 3}
-    bo.approve_order(None, order, "admin", None)
-    expected = bo._format(bo._add_months(datetime.now(timezone.utc), 3))
-    assert saved["expires_at"][:10] in (expected[:10],)
+def test_replay_restores_null_baseline_by_removing_subscription(monkeypatch):
+    monkeypatch.setattr(bo.db, "one", lambda *a: {"snapshot": None})
+    monkeypatch.setattr(bo.db, "query", lambda *a: [])
+    monkeypatch.setattr(bo.billing, "get_subscription", lambda *a, **k: {"id": "sub-1"})
+    removed = []
+    monkeypatch.setattr(bo.db, "remove", lambda conn, table, oid: removed.append((table, oid)))
+    assert bo.recalculate_subscription(None, "W1") is None
+    assert removed == [("workspace_subscriptions", "sub-1")]
 
 
-def test_approve_returns_none_when_already_claimed(monkeypatch):
-    monkeypatch.setattr(bo.db, "execute", lambda *a, **k: 0)
-    order = {"id": "o1", "workspace_id": "W1", "plan_code": "pro", "months": 1}
-    assert bo.approve_order(None, order, "admin", None) is None
+def test_goods_validation_rejects_tampering():
+    order = {"product_id": "pro_month", "attach": "W1:BO1", "months": 3,
+             "unit_price_fen": 19900, "total_amount_fen": 59700}
+    provider = {"product_id": "pro_month", "attach": "W1:BO1", "quantity": 3,
+                "unit_price_fen": 19900, "total_amount_fen": 19900}
+    with pytest.raises(BusinessError, match="金额"):
+        bo._check_goods(order, provider)
 
 
-def test_reject_only_reviewing(monkeypatch):
-    captured = {}
-
-    def fake_execute(conn, sql, args=None):
-        captured["sql"] = sql
-        return 1
-
-    monkeypatch.setattr(bo.db, "execute", fake_execute)
-    assert bo.reject_order(None, "o1", "admin", "未收到款项") == 1
-    assert "`status` = 'reviewing'" in captured["sql"]
-
-
-def test_expire_orders_closes_ttl_passed(monkeypatch):
-    captured = {}
-
-    def fake_execute(conn, sql, args=None):
-        captured["sql"] = sql
-        captured["args"] = args
-        return 2
-
-    monkeypatch.setattr(bo.db, "execute", fake_execute)
-    monkeypatch.setattr(bo.db, "now_iso", lambda: "2026-12-08T00:00:00.000Z")
-    assert bo.expire_orders(None) == {"expired": 2}
-    assert "`status` = 'pending'" in captured["sql"]
-    assert captured["args"] == ("2026-12-08T00:00:00.000Z",) * 2
+def test_provider_from_query_parses_signed_metadata_and_prod_env():
+    raw = {"order": {
+        "order_id": "BO1", "status": 2, "order_type": 0, "env_type": 1,
+        "wx_order_id": "WX1", "paid_fee": 59700, "order_fee": 59700,
+        "paid_time": 1767225600,
+        "biz_meta": '{"productId":"pro_month","buyQuantity":3,"goodsPrice":19900,"attach":"W1:BO1"}',
+    }}
+    provider = bo.provider_from_query("BO1", "u1", raw)
+    assert provider["env"] == 0 and provider["quantity"] == 3
+    assert provider["wx_order_id"] == "WX1"
+    assert provider["paid_at"] is not None
 
 
-def test_scheduler_worker_includes_order_expire():
+def test_delivery_event_requires_complete_goods_and_handles_ios_missing_pay_info():
+    event = {"OpenId": "u1", "Env": "0", "GoodsInfo": {
+        "ProductId": "pro_month", "Quantity": 3, "OrigPrice": 19900,
+        "ActualPrice": 59700, "Attach": "W1:BO1",
+    }}
+    provider = bo.provider_from_delivery_event(event)
+    assert provider["order_type"] == 7
+    assert provider["wx_order_id"] is None
+    # 缺平台单号时必须查单补齐，不能伪造后直接发货。
+    assert not provider.get("wx_order_id") or not provider.get("paid_at")
+
+
+def test_scheduler_worker_includes_virtual_payment_sync():
     from app import scheduler_worker
-
     jobs = scheduler_worker._build_scheduler().get_jobs()
-    assert "p15_order_expire" in [job.id for job in jobs]
+    assert "p16_virtual_payment_sync" in [job.id for job in jobs]
 
 
-# ---------------------------------------------------------------- handler 校验
+# ---------------------------------------------------------------- 下单与本人轮询
 
-def _stub_reader(monkeypatch):
-    monkeypatch.setattr(handler, "_require_reader", lambda conn, uid, ws: {"id": ws})
-    monkeypatch.setattr(handler.billing, "workspace_billing", lambda conn, ws: {"status": "active"})
-    monkeypatch.setattr(handler.billing, "list_plans", lambda conn: [])
-    monkeypatch.setattr(handler, "is_platform_admin", lambda uid: False)
-
-
-def test_get_workspace_billing_includes_payment(monkeypatch):
-    _stub_reader(monkeypatch)
-    monkeypatch.setattr(handler.config, "PAY_PERSONAL_QR_URL", "https://img/qr.png")
-    monkeypatch.setattr(handler.config, "PAY_PERSONAL_ACCOUNT_NAME", "示例收款")
-    monkeypatch.setattr(handler.config, "PAY_ORDER_TTL_MINUTES", 1440)
-
-    result = handler.get_workspace_billing(None, "u1", {"workspaceId": "W1"})
-    assert result["payment"]["enabled"] is True
-    assert result["payment"]["personalQrUrl"] == "https://img/qr.png"
-    assert result["payment"]["payee"] == "示例收款"
-    assert result["payment"]["orderTtlMinutes"] == 1440
-
-
-def test_create_order_rejects_unsupported_months(monkeypatch):
+def _stub_create(monkeypatch, openid="u1"):
     monkeypatch.setattr(handler, "require_workspace_role",
                         lambda conn, uid, ws: ({"id": ws}, {"role": "owner"}))
     monkeypatch.setattr(handler.billing, "get_plan", lambda conn, code: PRO_PLAN)
-    with pytest.raises(BusinessError, match="购买月数"):
-        handler.create_billing_order(None, "u1", {"workspaceId": "W1",
-                                                  "planCode": "pro", "months": 2})
-
-
-def test_create_order_rejects_free_plan(monkeypatch):
-    monkeypatch.setattr(handler, "require_workspace_role",
-                        lambda conn, uid, ws: ({"id": ws}, {"role": "owner"}))
-    free = dict(PRO_PLAN, price_month=0)
-    monkeypatch.setattr(handler.billing, "get_plan", lambda conn, code: free)
-    with pytest.raises(BusinessError, match="未设置月费"):
-        handler.create_billing_order(None, "u1", {"workspaceId": "W1",
-                                                  "planCode": "free", "months": 1})
-
-
-def test_submit_proof_requires_pending_status(monkeypatch):
-    monkeypatch.setattr(handler, "require_workspace_role",
-                        lambda conn, uid, ws: ({"id": ws}, {"role": "owner"}))
-    monkeypatch.setattr(handler, "is_platform_admin", lambda uid: False)
-    monkeypatch.setattr(handler.billing_orders, "get_order",
-                        lambda conn, oid: {"id": oid, "workspace_id": "W1",
-                                           "status": "reviewing"})
-    with pytest.raises(BusinessError, match="不可提交"):
-        handler.submit_billing_proof(None, "u1", {"orderId": "o1",
-                                                  "proofText": "4200001"})
-
-
-def test_review_reject_requires_note(monkeypatch):
-    monkeypatch.setattr(handler, "require_platform_admin", lambda uid: None)
-    monkeypatch.setattr(handler.billing_orders, "get_order",
-                        lambda conn, oid: {"id": oid, "workspace_id": "W1",
-                                           "status": "reviewing"})
-    with pytest.raises(BusinessError, match="驳回时请填写原因"):
-        handler.review_billing_order(None, "admin", {"orderId": "o1",
-                                                     "approve": False})
-
-
-def test_review_approve_returns_billing(monkeypatch):
-    """审核通过后返回订单与最新订阅视图。"""
-    monkeypatch.setattr(handler, "require_platform_admin", lambda uid: None)
-    order = {"id": "o1", "workspace_id": "W1", "status": "reviewing",
-             "plan_code": "pro", "months": 3}
-    monkeypatch.setattr(handler.billing_orders, "get_order",
-                        lambda conn, oid: dict(order))
-    monkeypatch.setattr(handler.billing_orders, "approve_order",
-                        lambda conn, order, actor, note: {"plan_code": "pro"})
-    monkeypatch.setattr(handler.billing, "workspace_billing",
-                        lambda conn, ws: {"workspaceId": ws, "status": "active"})
+    monkeypatch.setattr(handler.wechat, "require_payment_config", lambda: None)
+    monkeypatch.setattr(handler.billing_orders.config, "PAY_PRODUCT_MAP", {"pro": "pro_month"})
+    monkeypatch.setattr(handler.auth, "code2session",
+                        lambda code, include_session_key=False: {
+                            "openid": openid, "session_key": "session-secret",
+                        })
     monkeypatch.setattr(handler, "audit", lambda *a, **k: None)
 
-    result = handler.review_billing_order(None, "admin", {
-        "orderId": "o1", "approve": True, "reviewNote": "已收款",
+
+def test_create_order_requires_login_code_and_matching_openid(monkeypatch):
+    _stub_create(monkeypatch, openid="someone-else")
+    monkeypatch.setattr(handler.billing_orders, "create_order",
+                        lambda *a: pytest.fail("身份不符不得创建订单"))
+    with pytest.raises(BusinessError, match="不一致"):
+        handler.create_billing_order(None, "u1", {
+            "workspaceId": "W1", "planCode": "pro", "months": 1, "loginCode": "code",
+        })
+
+
+def test_create_order_returns_pay_data_without_persisting_session_key(monkeypatch):
+    _stub_create(monkeypatch)
+    order = _patch_create(monkeypatch, months=1)
+    monkeypatch.setattr(handler.billing_orders, "create_order", lambda *a: order)
+    captured = {}
+
+    def fake_sign(row, session_key):
+        captured["sessionKey"] = session_key
+        return {"signData": "signed", "paySig": "pay", "signature": "user",
+                "mode": "short_series_goods"}
+
+    monkeypatch.setattr(handler.wechat, "build_payment_data", fake_sign)
+    result = handler.create_billing_order(None, "u1", {
+        "workspaceId": "W1", "planCode": "pro", "months": 1, "loginCode": "code",
     })
-    assert result["order"]["id"] == "o1"
-    assert result["billing"]["workspaceId"] == "W1"
+    assert result["payData"]["mode"] == "short_series_goods"
+    assert captured["sessionKey"] == "session-secret"
+    assert "session_key" not in order and "sessionKey" not in result
 
 
-def test_submit_proof_rejects_user_without_order_workspace_permission(monkeypatch):
-    """凭证权限必须按订单所属空间判定，而不是信任客户端空间上下文。"""
-    monkeypatch.setattr(handler, "is_platform_admin", lambda uid: False)
+def test_get_order_only_allows_creator(monkeypatch):
     monkeypatch.setattr(handler.billing_orders, "get_order",
-                        lambda conn, oid: {"id": oid, "workspace_id": "W-A",
-                                           "status": "pending"})
-
-    def deny(conn, uid, workspace_id):
-        assert workspace_id == "W-A"
-        raise BusinessError("需要工作空间管理员权限")
-
-    monkeypatch.setattr(handler, "require_workspace_role", deny)
-    monkeypatch.setattr(handler.billing_orders, "submit_proof",
-                        lambda *a: pytest.fail("越权时不应执行状态更新"))
-    with pytest.raises(BusinessError, match="管理员权限"):
-        handler.submit_billing_proof(None, "u-other", {
-            "orderId": "o1", "proofText": "4200001", "workspaceId": "W-B",
-        })
+                        lambda conn, oid: {"id": oid, "created_by": "owner"})
+    with pytest.raises(BusinessError, match="本人"):
+        handler.get_billing_order(None, "platform-admin-but-not-creator", {"orderId": "o1"})
 
 
-def test_submit_proof_uses_order_workspace_for_dual_workspace_admin(monkeypatch):
-    """双空间管理员提交任一所属空间订单均合法，不接收当前选中空间参数。"""
-    checked = []
+# ---------------------------------------------------------------- 微信协议与推送加密
 
-    def allow(conn, uid, workspace_id):
-        checked.append(workspace_id)
-        return {"id": workspace_id}, {"role": "owner"}
-
-    monkeypatch.setattr(handler, "require_workspace_role", allow)
-    monkeypatch.setattr(handler, "is_platform_admin", lambda uid: False)
-    pending = {"id": "o1", "workspace_id": "W-A", "status": "pending"}
-    reviewing = dict(pending, status="reviewing", proof_text="4200001")
-    rows = iter([pending, reviewing])
-    monkeypatch.setattr(handler.billing_orders, "get_order", lambda conn, oid: next(rows))
-    monkeypatch.setattr(handler.billing_orders, "submit_proof", lambda *a: 1)
-    monkeypatch.setattr(handler, "audit", lambda *a, **k: None)
-    monkeypatch.setattr(handler.billing_orders, "serialize", lambda row: row)
-
-    result = handler.submit_billing_proof(None, "u-dual-admin", {
-        "orderId": "o1", "proofText": "4200001", "workspaceId": "W-B",
-    })
-    assert checked == ["W-A"]
-    assert result["order"]["status"] == "reviewing"
+def test_payment_signatures_match_official_hmac_rules(monkeypatch):
+    monkeypatch.setattr(wechat.config, "PAY_APP_KEY", "app-key")
+    body = '{"offerId":"123","buyQuantity":1}'
+    expected_pay = hmac.new(b"app-key", b"requestVirtualPayment&" + body.encode(),
+                            hashlib.sha256).hexdigest()
+    expected_user = hmac.new(b"session-key", body.encode(), hashlib.sha256).hexdigest()
+    assert wechat.calc_pay_sig("requestVirtualPayment", body) == expected_pay
+    assert wechat.calc_signature(body, "session-key") == expected_user
 
 
-def test_review_rejects_non_reviewing_order(monkeypatch):
-    monkeypatch.setattr(handler, "require_platform_admin", lambda uid: None)
-    monkeypatch.setattr(handler.billing_orders, "get_order",
-                        lambda conn, oid: {"id": oid, "workspace_id": "W1",
-                                           "status": "pending"})
-    with pytest.raises(BusinessError, match="不在待审核状态"):
-        handler.review_billing_order(None, "admin", {
-            "orderId": "o1", "approve": True,
-        })
+def _encrypted_event(monkeypatch, appid="wx-app"):
+    key = bytes(range(32))
+    monkeypatch.setattr(wechat.config, "PAY_NOTIFY_TOKEN", "token")
+    monkeypatch.setattr(wechat.config, "PAY_NOTIFY_AES_KEY",
+                        base64.b64encode(key).decode().rstrip("="))
+    monkeypatch.setattr(wechat.config, "WX_APPID", "wx-app")
+    message = b"<xml><Event>xpay_goods_deliver_notify</Event><OutTradeNo>BO1</OutTradeNo></xml>"
+    plain = b"0123456789abcdef" + struct.pack("!I", len(message)) + message + appid.encode()
+    pad = 32 - len(plain) % 32
+    plain += bytes([pad]) * pad
+    encrypted = base64.b64encode(AES.new(key, AES.MODE_CBC, key[:16]).encrypt(plain)).decode()
+    raw = ("<xml><Encrypt>" + encrypted + "</Encrypt></xml>").encode()
+    signature = wechat._message_signature("token", "123", "nonce", encrypted)
+    return raw, signature
 
 
-def test_review_requires_platform_admin(monkeypatch):
-    def deny(uid):
-        raise BusinessError("仅平台管理员可审核")
+def test_decrypt_notification_checks_signature_xml_and_appid(monkeypatch):
+    raw, signature = _encrypted_event(monkeypatch)
+    event = wechat.decrypt_notification(raw, signature, "123", "nonce")
+    assert event["Event"] == "xpay_goods_deliver_notify"
+    assert event["OutTradeNo"] == "BO1"
+    with pytest.raises(BusinessError, match="验签"):
+        wechat.decrypt_notification(raw, "bad", "123", "nonce")
 
-    monkeypatch.setattr(handler, "require_platform_admin", deny)
-    monkeypatch.setattr(handler.billing_orders, "get_order",
-                        lambda *a: pytest.fail("权限拒绝前不应读取或修改订单"))
-    with pytest.raises(BusinessError, match="平台管理员"):
-        handler.review_billing_order(None, "workspace-owner", {
-            "orderId": "o1", "approve": True,
-        })
+
+def test_decrypt_notification_rejects_wrong_appid(monkeypatch):
+    raw, signature = _encrypted_event(monkeypatch, appid="other-app")
+    with pytest.raises(BusinessError, match="AppID"):
+        wechat.decrypt_notification(raw, signature, "123", "nonce")
+
+
+def test_ios_delivery_without_pay_info_queries_provider(monkeypatch):
+    calls = []
+    monkeypatch.setattr(bo, "_query_and_apply", lambda order_no: calls.append(order_no))
+    event = {"Event": "xpay_goods_deliver_notify", "OutTradeNo": "BO1",
+             "OpenId": "u1", "Env": 0, "GoodsInfo": {
+                 "ProductId": "pro_month", "Quantity": 1, "OrigPrice": 19900,
+                 "ActualPrice": 19900, "Attach": "W1:BO1",
+             }}
+    assert bo.handle_notification(event) == {"retry": False}
+    assert calls == ["BO1"]
+
+
+# ---------------------------------------------------------------- HTTP 路由与 Web 令牌反例
+
+def test_payment_notify_routes_return_wechat_xml(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    monkeypatch.setattr(main.wechat, "verify_notify_echo", lambda *a: "echo-ok")
+    monkeypatch.setattr(main.wechat, "decrypt_notification",
+                        lambda *a: {"Event": "xpay_goods_deliver_notify"})
+    monkeypatch.setattr(main.billing_orders, "handle_notification", lambda event: {"retry": False})
+    client = TestClient(main.app)
+    assert client.get("/pay/wechat/notify").text == "echo-ok"
+    response = client.post("/pay/wechat/notify", content=b"<xml />")
+    assert response.status_code == 200
+    assert "<ErrCode>0</ErrCode>" in response.text
+    assert "application/xml" in response.headers["content-type"]
+
+
+def test_payment_notify_rejection_is_retryable_xml(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import main
+
+    def reject(*_args):
+        raise BusinessError("bad signature")
+
+    monkeypatch.setattr(main.wechat, "decrypt_notification", reject)
+    response = TestClient(main.app).post("/pay/wechat/notify", content=b"<xml />")
+    assert response.status_code == 200
+    assert "<ErrCode>-1</ErrCode>" in response.text
+
+
+def test_web_token_cannot_create_or_poll_virtual_order(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from app import auth, config, main
+
+    monkeypatch.setattr(config, "JWT_SECRET", "unit-test-secret-0123456789abcdef")
+    token = auth.issue_web_token("u1")
+    client = TestClient(main.app)
+    for action in ("createBillingOrder", "getBillingOrder"):
+        response = client.post("/api", json={"action": action},
+                               headers={"Authorization": "Bearer " + token})
+        assert response.json() == {"ok": False, "message": "Web 端无权调用该操作"}

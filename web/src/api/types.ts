@@ -355,6 +355,8 @@ export interface PlanSummary {
   seatLimit: number | null
   features: string[]
   priceMonth: number
+  priceMonthFen: number
+  productConfigured: boolean
   sort: number
 }
 
@@ -391,10 +393,9 @@ export interface WorkspaceBilling {
 }
 
 export interface BillingPayment {
-  channel: string
-  personalQrUrl: string
-  payee: string
-  orderTtlMinutes: number
+  mode: 'short_series_goods'
+  env: 0
+  months: number[]
   enabled: boolean
 }
 
@@ -446,20 +447,29 @@ export interface BillingOrderRow {
   workspaceName: string | null
   planCode: string
   planName: string
+  productId: string
   months: number
-  amount: number
-  status: string
-  channel: string
-  proofText: string | null
-  proofNote: string | null
-  submittedAt: string | null
-  reviewedBy: string | null
-  reviewedAt: string | null
-  reviewNote: string | null
+  unitPriceFen: number
+  totalAmountFen: number
+  paidAmountFen: number | null
+  refundAmountFen: number | null
+  status: 'pending' | 'delivered' | 'refunded' | 'closed'
+  providerStatus: number | null
+  orderType: number | null
+  wxOrderId: string | null
+  refundException: string | null
+  syncError: string | null
+  paidAt: string | null
+  deliveredAt: string | null
+  refundedAt: string | null
+  closedAt: string | null
+  lastQueryAt: string | null
+  nextQueryAt: string | null
+  providerNotifiedAt: string | null
+  refundProcessingAt: string | null
   createdBy: string
   createdAt: string
   updatedAt: string
-  expiresAt: string | null
 }
 
 export interface BillingOrderPage {
@@ -467,16 +477,6 @@ export interface BillingOrderPage {
   total: number
   page: number
   pageSize: number
-}
-
-export interface BillingOrderCreateResponse {
-  order: BillingOrderRow
-  payment: BillingPayment
-}
-
-export interface BillingOrderReviewResponse {
-  order: BillingOrderRow
-  billing?: WorkspaceBilling
 }
 
 export interface NotificationLogRow {

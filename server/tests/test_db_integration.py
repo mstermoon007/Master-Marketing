@@ -9,8 +9,8 @@
 本地起库示例见 `server/README.md`「真实 MySQL 集成测试」。
 
 覆盖范围：
-1. schema.sql 能在真实 MySQL 8 上完整建表（26 张，含 P10 归档表、P11 Banner 表、P12 统计表、P13 套餐/订阅表与 P15 订单表）；
-2. p2–p15 全部迁移脚本可重复执行且最终结构正确；
+1. schema.sql 能在真实 MySQL 8 上完整建表（含 P16 虚拟支付订单与订阅基线表）；
+2. p2–p16 全部迁移脚本可重复执行且最终结构正确；
 3. 通知去重在真实唯一键下按团队隔离、同团队仍去重；
 4. 订阅设置 upsert 只保留一行；
 5. 关键唯一索引的列顺序与契约一致；
@@ -26,7 +26,8 @@ import pytest
 
 pymysql = pytest.importorskip("pymysql")
 
-from app.services import notify  # noqa: E402
+from app import db  # noqa: E402
+from app.services import billing_orders, notify  # noqa: E402
 
 SERVER_DIR = Path(__file__).resolve().parent.parent
 SQL_DIR = SERVER_DIR / "sql"
@@ -45,7 +46,7 @@ MIGRATIONS = (
     SQL_DIR / "migrate_p11_home_banners.sql",
     SQL_DIR / "migrate_p12_banner_stats.sql",
     SQL_DIR / "migrate_p13_billing.sql",
-    SQL_DIR / "migrate_p15_billing_orders.sql",
+    SQL_DIR / "migrate_p16_virtual_payment.sql",
 )
 
 EXPECTED_TABLES = {
@@ -57,7 +58,7 @@ EXPECTED_TABLES = {
     "scheduler_heartbeats", "audit_logs_archive", "notification_logs_archive",
     "home_banners", "banner_daily_stats",
     "plans", "workspace_subscriptions",
-    "billing_orders",
+    "billing_orders", "billing_subscription_baselines",
 }
 
 TEST_URL = os.environ.get("TEST_MYSQL_URL", "").strip()
@@ -184,6 +185,9 @@ def test_key_unique_indexes_match_contract(conn):
     assert _index_columns(conn, "billing_orders", "idx_billing_order_ws") == [
         "workspace_id", "created_at",
     ]
+    assert _index_columns(conn, "billing_orders", "uk_billing_wx_order") == ["wx_order_id"]
+    assert _index_columns(conn, "billing_subscription_baselines",
+                          "uk_billing_baseline_ws") == ["workspace_id"]
 
 
 def test_analysis_tasks_scoped_by_workspace(conn):
@@ -294,3 +298,142 @@ def test_p8_backfills_existing_analysis_tasks(conn):
     assert _index_columns(conn, "analysis_tasks", "idx_analysis_ws_time") == [
         "workspace_id", "created_at",
     ]
+
+
+def _vp_workspace(conn, workspace_id, plan_code):
+    now = "2026-01-01T00:00:00.000Z"
+    db.insert(conn, "workspaces", {
+        "id": workspace_id, "workspace_code": "CODE-" + workspace_id[:4],
+        "name": "虚拟支付集成空间", "owner_uid": "it-owner", "config": {},
+        "created_at": now,
+    })
+    db.insert(conn, "plans", {
+        "id": "p" + workspace_id[1:], "code": plan_code, "name": "集成套餐",
+        "seat_limit": 50, "features": ["teams"], "price_month": "1.00",
+        "status": "active", "sort": 999, "created_at": now, "updated_at": now,
+    })
+
+
+def _vp_order(conn, workspace_id, plan_code, order_id, months):
+    order_no = "BOIT" + order_id[:8].upper()
+    db.insert(conn, "billing_orders", {
+        "id": order_id, "order_no": order_no, "workspace_id": workspace_id,
+        "plan_code": plan_code, "plan_name": "集成套餐", "product_id": "it_month",
+        "months": months, "unit_price_fen": 100, "total_amount_fen": 100 * months,
+        "status": "pending", "attach": workspace_id + ":" + order_no, "env": 0,
+        "created_by": "it-owner", "created_at": "2026-01-01T00:00:00.000Z",
+        "updated_at": "2026-01-01T00:00:00.000Z",
+    })
+    return billing_orders.get_order(conn, order_id)
+
+
+def _vp_provider(order, wx_id, paid_at, status=2):
+    return {
+        "openid": order["created_by"], "env": 0, "provider_status": status,
+        "order_type": 0, "wx_order_id": wx_id, "product_id": order["product_id"],
+        "quantity": order["months"], "unit_price_fen": order["unit_price_fen"],
+        "total_amount_fen": order["total_amount_fen"], "attach": order["attach"],
+        "paid_at": paid_at,
+    }
+
+
+def test_virtual_payment_replay_refund_and_partial_refund(conn):
+    workspace_id = "v" * 24
+    _vp_workspace(conn, workspace_id, "itpro")
+    db.insert(conn, "workspace_subscriptions", {
+        "id": "s" * 24, "workspace_id": workspace_id, "plan_code": "itpro",
+        "status": "active", "seat_limit": 20, "started_at": "2025-12-01T00:00:00.000Z",
+        "expires_at": "2026-01-31T00:00:00.000Z", "trial_ends_at": None,
+        "source": "manual", "note": "原订阅", "created_by": "it-owner",
+        "created_at": "2025-12-01T00:00:00.000Z", "updated_at": "2025-12-01T00:00:00.000Z",
+    })
+    order_a = _vp_order(conn, workspace_id, "itpro", "a" * 24, 1)
+    order_b = _vp_order(conn, workspace_id, "itpro", "b" * 24, 3)
+    order_c = _vp_order(conn, workspace_id, "itpro", "c" * 24, 1)
+    conn.autocommit(False)
+    try:
+        first = billing_orders.deliver_order(conn, order_a["order_no"], _vp_provider(
+            order_a, "WX-A", "2026-01-10T00:00:00.000Z"))
+        delivered_at = first["delivered_at"]
+        duplicate = billing_orders.deliver_order(conn, order_a["order_no"], _vp_provider(
+            order_a, "WX-A", "2026-01-10T00:00:00.000Z"))
+        assert duplicate["delivered_at"] == delivered_at
+        billing_orders.deliver_order(conn, order_b["order_no"], _vp_provider(
+            order_b, "WX-B", "2026-02-01T00:00:00.000Z"))
+        billing_orders.deliver_order(conn, order_c["order_no"], _vp_provider(
+            order_c, "WX-C", "2026-02-15T00:00:00.000Z"))
+        sub = db.get_doc_by_field(conn, "workspace_subscriptions", "workspace_id", workspace_id)
+        assert sub["expires_at"] == "2026-06-28T00:00:00.000Z"
+
+        refund_b = _vp_provider(order_b, "WX-B", "2026-03-01T00:00:00.000Z", status=8)
+        refund_b["refund_fee"] = order_b["total_amount_fen"]
+        billing_orders.refund_order(conn, order_b["order_no"], refund_b, completed=True)
+        sub = db.get_doc_by_field(conn, "workspace_subscriptions", "workspace_id", workspace_id)
+        assert sub["expires_at"] == "2026-03-28T00:00:00.000Z"
+        assert sub["seat_limit"] == 20
+
+        for order, wx_id, day in ((order_a, "WX-A", "2026-03-02"),
+                                  (order_c, "WX-C", "2026-03-03")):
+            refund = _vp_provider(order, wx_id, day + "T00:00:00.000Z", status=8)
+            refund["refund_fee"] = order["total_amount_fen"]
+            billing_orders.refund_order(conn, order["order_no"], refund, completed=True)
+        restored = db.get_doc_by_field(conn, "workspace_subscriptions", "workspace_id", workspace_id)
+        assert restored["expires_at"] == "2026-01-31T00:00:00.000Z"
+        assert restored["source"] == "manual" and restored["seat_limit"] == 20
+
+        order_d = _vp_order(conn, workspace_id, "itpro", "e" * 24, 1)
+        billing_orders.deliver_order(conn, order_d["order_no"], _vp_provider(
+            order_d, "WX-D", "2026-04-01T00:00:00.000Z"))
+        before_partial = db.get_doc_by_field(
+            conn, "workspace_subscriptions", "workspace_id", workspace_id)["expires_at"]
+        partial = _vp_provider(order_d, "WX-D", "2026-04-02T00:00:00.000Z", status=8)
+        partial["refund_fee"] = 50
+        refunded = billing_orders.refund_order(conn, order_d["order_no"], partial, completed=True)
+        assert refunded["status"] == "delivered" and refunded["refund_exception"]
+        after_partial = db.get_doc_by_field(
+            conn, "workspace_subscriptions", "workspace_id", workspace_id)["expires_at"]
+        assert after_partial == before_partial
+        conn.commit()
+    finally:
+        conn.rollback()
+        conn.autocommit(True)
+
+
+def test_virtual_payment_concurrent_delivery_single_baseline(conn):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+
+    workspace_id = "w" * 24
+    _vp_workspace(conn, workspace_id, "itconcurrent")
+    order_0 = _vp_order(conn, workspace_id, "itconcurrent", "0" * 24, 1)
+    order_1 = _vp_order(conn, workspace_id, "itconcurrent", "1" * 24, 1)
+    barrier = Barrier(2)
+    cfg = _parse_url(TEST_URL)
+
+    def deliver(order, wx_id, paid_at):
+        connection = pymysql.connect(
+            host=cfg["host"], port=cfg["port"], user=cfg["user"],
+            password=cfg["password"], database=cfg["database"], charset="utf8mb4",
+            autocommit=False, cursorclass=pymysql.cursors.DictCursor,
+        )
+        try:
+            barrier.wait(timeout=10)
+            result = billing_orders.deliver_order(
+                connection, order["order_no"], _vp_provider(order, wx_id, paid_at))
+            connection.commit()
+            return result["status"]
+        finally:
+            connection.close()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        futures = [
+            pool.submit(deliver, order_0, "WX-C0", "2026-06-01T00:00:00.000Z"),
+            pool.submit(deliver, order_1, "WX-C1", "2026-06-02T00:00:00.000Z"),
+        ]
+        assert [future.result(timeout=20) for future in futures] == ["delivered", "delivered"]
+
+    sub = db.get_doc_by_field(conn, "workspace_subscriptions", "workspace_id", workspace_id)
+    assert sub["expires_at"] == "2026-08-01T00:00:00.000Z"
+    baselines = db.query(conn, "SELECT * FROM `billing_subscription_baselines` "
+                         "WHERE `workspace_id` = %s", (workspace_id,))
+    assert len(baselines) == 1 and baselines[0]["snapshot"] is None

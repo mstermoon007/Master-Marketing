@@ -1,7 +1,7 @@
 # MDY报数 · 服务端部署说明
 
 自有服务端（Python 3 + FastAPI + MySQL 8），替代原微信云开发云函数。
-对外保持同一套 `action + payload` 契约，小程序端 17 个页面共用同一套 action。
+对外保持同一套 `action + payload` 契约，小程序端 18 个页面共用同一套 action。
 
 > 项目总览见 [`../README.md`](../README.md)，完整接口/数据表/回归清单见 [`../docs/DEVELOPMENT.md`](../docs/DEVELOPMENT.md)。
 > 本文件只讲**服务端部署与运维**，接口与字段约定以开发文档为准。
@@ -14,12 +14,12 @@
 | `app/auth.py` | `code2session` + 小程序/Web 双 aud JWT 签发/验签 |
 | `app/config.py` | 环境变量 + 启动时密钥校验 |
 | `app/db.py` | MySQL 连接、字符串主键、JSON 列、标识符白名单 |
-| `app/handlers/` | 71 个在用业务 action（团队/成员/模板/录入/任务/分析/对比/统计/组织/审计/Web/通知/Banner/套餐席位/平台管理/订单） |
+| `app/handlers/` | 68 个在用业务 action（团队/成员/模板/录入/任务/分析/对比/统计/组织/审计/Web/通知/Banner/套餐席位/平台只读总览/虚拟支付订单） |
 | `app/services/` | 应提交口径、指标计算、规则引擎、分析执行、组织权限、微信客户端、Excel 导出、报表导出、通知与调度（单点实现） |
 | `app/init_db.py` | 幂等建表入口 |
 | `pyproject.toml` | ruff / mypy 配置（静态检查规则基线） |
 | `requirements-dev.txt` | 开发与 CI 依赖：`ruff`、`mypy`（生产镜像不安装） |
-| `sql/schema.sql` | 26 张表全量 DDL + 唯一索引（全新安装用） |
+| `sql/schema.sql` | 27 张表全量 DDL + 唯一索引（全新安装用） |
 | `sql/migrate_p2_report_tasks.sql` | P2 增量迁移：填报任务表（存量库用，幂等） |
 | `sql/migrate_p3_analysis.sql` | P3 增量迁移：分析引擎 5 张表（存量库用，幂等，依赖 P2） |
 | `sql/migrate_p4_workspaces.sql` | P4 增量迁移：工作空间/部门/空间成员 + 冗余 `workspace_id`（幂等，依赖 P3） |
@@ -44,8 +44,8 @@
 | `sql/migrate_p12_banner_stats_rollback.sql` | P12 回滚：仅删除 `banner_daily_stats`，Banner 配置不受影响 |
 | `sql/migrate_p13_billing.sql` | P13 增量迁移：套餐目录与空间订阅表，回填存量空间为 legacy（幂等） |
 | `sql/migrate_p13_billing_rollback.sql` | P13 回滚：仅删除套餐与订阅表，空间与业务数据不受影响 |
-| `sql/migrate_p15_billing_orders.sql` | P15 增量迁移：套餐订单表，个人微信收款码 + 人工审核（幂等） |
-| `sql/migrate_p15_billing_orders_rollback.sql` | P15 回滚：仅删除订单表，不回滚已开通的订阅 |
+| `sql/migrate_p16_virtual_payment.sql` | P16 增量迁移：虚拟支付订单与首次订阅基线表（幂等，依赖 P13） |
+| `sql/migrate_p16_virtual_payment_rollback.sql` | P16 回滚：删除订单与订阅基线表，不自动回滚已开通订阅（有损） |
 | `tests/` | 契约、鉴权与业务流程单元测试（不依赖真实 MySQL）；`test_db_integration.py` 为可选真实 MySQL 集成测试 |
 | `finish.sh` | 8 项验证（项目根执行）；只验证，不修改或删除任何文件 |
 
@@ -56,7 +56,7 @@ cd server
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 cp .env.example .env      # 填入 DB / WX_APPID / WX_SECRET / JWT_SECRET
-python -m app.init_db     # 建库建表（全新安装：26 张表，幂等）
+python -m app.init_db     # 建库建表（全新安装：27 张表，幂等）
 python -m pytest -q       # 部署前回归
 python -m uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}
 ```
@@ -137,9 +137,9 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
 docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
   < sql/migrate_p13_billing.sql
 
-# P15：套餐订单（依赖 P13，个人微信收款码 + 人工审核）
+# P16：微信小程序虚拟支付订单与订阅基线（依赖 P13；生产执行须单独授权）
 docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
-  < sql/migrate_p15_billing_orders.sql
+  < sql/migrate_p16_virtual_payment.sql
 ```
 
 - P11/P12 上线还需把 `deploy/nginx.conf`（或 `nginx-full.conf`）里新增的 `/marketing/` 反代同步到线上并 `nginx -t && systemctl reload nginx`；否则公开 Banner 查询与埋点接口会被 Web 静态站点的 `location /` 接管。
@@ -158,7 +158,7 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
   - P11 的 `home_banners_exists` / `uk_home_banner_slot_exists` 均应为 `1`，`home_banners_seeded` 应为 `3`。
   - P12 的 `banner_daily_stats_exists` 应为 `1`；`uk_banner_stat_date_columns` 应为 `2`（唯一键按列计数）。
   - P13 的 `plans_exists` 应为 `1`；`plans_seeded` 应为 `4`；`workspaces_without_subscription` 应为 `0`（存量空间已回填 legacy）。
-  - P15 的 `billing_orders_exists` 应为 `1`；`billing_orders_pending` 应为 `0`。
+  - P16 的 `p16_tables` 应为 `2`；`invalid_order_statuses` 应为 `0`。
 - P4 回滚（`migrate_p4_rollback.sql`）**有损**：删除三张组织表与全部 P4 新增列，执行前必须全库备份并先把应用回退到 P3。
 - P5 回滚（`migrate_p5_rollback.sql`）只删除 `web_login_tickets`，业务数据不受影响；建议先下线 Web 静态站点。
 - P6 回滚（`migrate_p6_rollback.sql`）只删除 `notification_settings` / `notification_logs`；心跳回滚（`migrate_p6_heartbeat_rollback.sql`）只删除 `scheduler_heartbeats`。两者执行前都先停调度容器（`docker compose stop scheduler`），避免调度器写已删除表。
@@ -169,7 +169,7 @@ docker compose exec -T mysql mysql -uroot -p"$DB_PASSWORD" jinribao \
 - P11 回滚（`migrate_p11_home_banners_rollback.sql`）只删除 `home_banners`，业务数据不受影响；首页会回落到小程序内置兜底内容。
 - P12 回滚（`migrate_p12_banner_stats_rollback.sql`）只删除 `banner_daily_stats`，Banner 配置不受影响；执行前先停服务端，避免埋点写入已删除表。
 - P13 回滚（`migrate_p13_billing_rollback.sql`）只删除 `workspace_subscriptions` 与 `plans`，空间与业务数据不受影响；执行前先停服务端。
-- P15 回滚（`migrate_p15_billing_orders_rollback.sql`）只删除 `billing_orders`，不会回滚已审核通过写入的订阅；执行前先停服务端与调度容器。
+- P16 回滚（`migrate_p16_virtual_payment_rollback.sql`）删除 `billing_orders` 与 `billing_subscription_baselines`，不自动回滚已开通订阅；会丢失支付核对与退款重放依据，必须在完整备份、停止服务端与调度容器并单独授权后执行。
 - 自检数字不符即视为迁移未生效，先排查再启动服务。
 - 非 Docker 部署把 `docker compose exec -T mysql mysql ...` 换成 `mysql -h <host> -u <user> -p <db>` 即可，脚本内含 `SET NAMES utf8mb4;`。
 
@@ -194,8 +194,33 @@ docker stop jinribao_it_mysql
 
 - 未设置 `TEST_MYSQL_URL` 时整份文件自动跳过，`python -m pytest -q` 行为不变；`finish.sh` 也只在设置了该变量时才执行它。
 - **`TEST_MYSQL_URL` 必须指向一次性库**：测试开头执行 `DROP DATABASE`。脚本会拒绝 `jinribao` / `mysql` / `sys` / `information_schema` / `performance_schema`。
-- 覆盖范围：schema 建出 26 张表；p2–p15 迁移各执行两次仍成功且结构正确；关键唯一索引列顺序；通知去重按团队隔离、同团队幂等；订阅设置 upsert 只留一行；`analysis_tasks.workspace_id` 列与索引；`analysis_comparisons` 幂等键与索引；P10 归档表时间索引；P11 Banner 表 slot 唯一键；P12 `(banner_id, stat_date)` 唯一键；P13 套餐 `code` 唯一键与空间订阅 `workspace_id` 唯一键；P15 订单号唯一键与空间时间索引。
+- 覆盖范围：schema 建出 27 张表；p2–p16 迁移各执行两次仍成功且结构正确；关键唯一索引列顺序；通知去重按团队隔离、同团队幂等；订阅设置 upsert 只留一行；`analysis_tasks.workspace_id` 列与索引；`analysis_comparisons` 幂等键与索引；P10 归档表时间索引；P11 Banner 表 slot 唯一键；P12 `(banner_id, stat_date)` 唯一键；P13 套餐 `code` 唯一键与空间订阅 `workspace_id` 唯一键；P16 订单号/平台单号唯一键、空间时间/查单/退款重放索引与订阅基线空间唯一键。
 - 首次拉取镜像需联网；CI 里可用 `services: mysql:8` 提供同样的库，并注入 `TEST_MYSQL_URL`。
+
+## 微信小程序虚拟支付（P16）
+
+### 配置与回调
+
+| 变量 | 用途 |
+|---|---|
+| `PAY_OFFER_ID` | 虚拟支付应用 ID |
+| `PAY_APP_KEY` | 支付签名 AppKey，仅服务端保存 |
+| `PAY_NOTIFY_TOKEN` / `PAY_NOTIFY_AES_KEY` | 消息推送验签 Token 与安全模式 EncodingAESKey |
+| `PAY_PRODUCT_MAP` | JSON 对象，将套餐 `code` 映射到已发布的月付道具 ID，例如 `{"pro":"pro_month"}` |
+| `PAY_QUERY_BATCH_SIZE` | 每轮查单数量，默认 `100`，有效范围 `1～500` |
+
+- Compose 的 backend 仅透传除 `PAY_QUERY_BATCH_SIZE` 外的五个支付变量；scheduler 每 5 分钟执行 `p16_virtual_payment_sync`，因查单复用完整配置校验而接收全部六项。backend 固定 `SCHEDULER_ENABLED=0`，scheduler 固定为 `1`。
+- 公网消息推送地址固定为 **`https://api.modouyu.top/pay/wechat/notify`**：GET 用于签名验证，POST 接收安全模式加密事件；Nginx 必须将该路径转发到 backend。
+- 下单、查单和发货回执的支付 `env` 均由服务端固定为 `0`（现网），不提供沙箱开关。`PAY_APP_KEY`、Token、EncodingAESKey 不得进入小程序包或日志。
+
+### 购买、发货与退款口径
+
+- 套餐按月付道具一次性购买 **1 / 3 / 6 / 12 个月**，`buyQuantity` 等于月数，不是自动续费；Android 与 iOS 均调用 `wx.requestVirtualPayment`，iOS 由 **Apple IAP** 完成支付。
+- Web 的套餐、订阅与订单全部只读；`createBillingOrder` 与 `getBillingOrder` 仅小程序令牌可用，权益只能由服务端支付推送或查单流程写入。
+- 本地订单仅有 `pending → delivered → refunded` 与 `pending → closed`。平台状态 **2/3/4 发货、6 关闭、8 整单退款**；前端支付成功回调不直接发货，网络失败只延后查单，不按本地时长关单。
+- 状态 2/3 发货后调用 `notify_provide_goods` 回执，状态 4 表示平台已发货；scheduler 每 5 分钟补查与补发。
+- 状态 8 且退款金额等于实付金额时，订单置为 `refunded`，按首次订阅基线重放剩余有效订单并重算权益。部分退款或金额异常写入 `refund_exception`、审计与错误日志告警，**保留权益**，不置为整单退款，等待人工核对。
+- 迁移、回滚、部署和真实扣款均须按 [`../docs/release/p16-virtual-payment.md`](../docs/release/p16-virtual-payment.md) 单独授权；验收使用 [`../docs/release/p16-virtual-payment-checklist.md`](../docs/release/p16-virtual-payment-checklist.md)。
 
 ## Web 管理后台（P5）
 
@@ -234,7 +259,7 @@ npm run build                   # 产物在 web/dist/
 
 ## 安全约定
 
-- `WX_SECRET` / `JWT_SECRET` 只在服务端环境变量，**绝不写入小程序包**。
+- `WX_SECRET` / `JWT_SECRET` / `PAY_APP_KEY` / `PAY_NOTIFY_TOKEN` / `PAY_NOTIFY_AES_KEY` 只在服务端环境变量，**绝不写入小程序包或日志**。
 - **`JWT_SECRET` 至少 32 字符**，启动时校验，弱密钥直接拒绝启动。
 - 客户端传来的 `uid` / `openid` / `user_id` 一律忽略，身份只取 JWT 的 `sub`。
 - **安全响应头**由应用统一附加：`nosniff`、`X-Frame-Options: DENY`、`no-referrer`、空权限策略、`Cache-Control: no-store`；HTTPS（含 `X-Forwarded-Proto`）下追加 HSTS。

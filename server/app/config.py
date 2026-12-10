@@ -1,4 +1,5 @@
 """集中读取环境变量，避免在业务代码里散落 os.environ。"""
+import json
 import os
 from pathlib import Path
 
@@ -58,19 +59,27 @@ SUBSCRIPTION_REMIND_TIME = _opt("SUBSCRIPTION_REMIND_TIME", "10:00")
 REMIND_BEFORE_MINUTES = int(_opt("REMIND_BEFORE_MINUTES", "30"))
 
 # ---- 平台管理员（P14）----
-# 逗号分隔 openid；仅这些账号可管理全局套餐目录、查看跨空间订阅总览。
+# 逗号分隔 openid；仅这些账号可查看全局套餐目录、跨空间订阅与订单。
 # 平台管理员同时需要是某个工作空间的管理者，才能通过 Web 扫码登录。
 PLATFORM_ADMIN_UIDS = tuple(
     item.strip() for item in _opt("PLATFORM_ADMIN_UIDS", "").split(",") if item.strip()
 )
 
-# ---- 微信支付（P15）----
-# 无商户号：展示个人微信收款码，用户转账后提交交易单号，平台管理员人工审核开通。
-# 未配置二维码时前端仍可下单，但会提示联系管理员获取收款方式。
-PAY_PERSONAL_QR_URL = _opt("PAY_PERSONAL_QR_URL", "")
-PAY_PERSONAL_ACCOUNT_NAME = _opt("PAY_PERSONAL_ACCOUNT_NAME", "")
-# 待支付订单超时分钟数，超时由调度自动关闭（默认 24 小时）。
-PAY_ORDER_TTL_MINUTES = int(_opt("PAY_ORDER_TTL_MINUTES", "1440"))
+# ---- 微信小程序虚拟支付（P16）----
+# AppKey、消息 Token、EncodingAESKey 只在服务端；道具映射为例：{"pro":"pro_month"}。
+PAY_OFFER_ID = _opt("PAY_OFFER_ID", "")
+PAY_APP_KEY = _opt("PAY_APP_KEY", "")
+PAY_NOTIFY_TOKEN = _opt("PAY_NOTIFY_TOKEN", "")
+PAY_NOTIFY_AES_KEY = _opt("PAY_NOTIFY_AES_KEY", "")
+PAY_QUERY_BATCH_SIZE = max(1, min(int(_opt("PAY_QUERY_BATCH_SIZE", "100")), 500))
+try:
+    PAY_PRODUCT_MAP = json.loads(_opt("PAY_PRODUCT_MAP", "{}"))
+except ValueError:
+    raise RuntimeError("PAY_PRODUCT_MAP 必须是 JSON 对象，例如 {\"pro\":\"pro_month\"}")
+if (not isinstance(PAY_PRODUCT_MAP, dict)
+        or any(not isinstance(key, str) or not isinstance(value, str)
+               for key, value in PAY_PRODUCT_MAP.items())):
+    raise RuntimeError("PAY_PRODUCT_MAP 必须是套餐编码到道具 ID 的字符串映射")
 
 # ---- 日志保留（归档 + 删除）----
 # 超过保留天数的记录先迁入 *_archive，再从主表删除；0 表示关闭该表清理。

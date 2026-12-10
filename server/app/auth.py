@@ -25,7 +25,7 @@ class AuthError(Exception):
     """可安全展示给客户端的认证错误。"""
 
 
-def code2session(code: str) -> dict:
+def code2session(code: str, include_session_key: bool = False) -> dict:
     if not code or not isinstance(code, str) or len(code) > 256:
         raise AuthError("微信登录凭证无效，请重试")
     if not config.WX_APPID or not config.WX_SECRET:
@@ -52,7 +52,13 @@ def code2session(code: str) -> dict:
     openid = data.get("openid")
     if not openid:
         raise AuthError("微信登录失败，未获取到身份信息")
-    return {"openid": openid, "unionid": data.get("unionid")}
+    identity = {"openid": openid, "unionid": data.get("unionid")}
+    if include_session_key:
+        session_key = data.get("session_key")
+        if not session_key:
+            raise AuthError("微信支付登录态无效，请重新登录后再试")
+        identity["session_key"] = session_key
+    return identity
 
 
 def issue_token(openid: str, unionid: Optional[str] = None) -> str:

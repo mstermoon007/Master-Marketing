@@ -67,17 +67,14 @@ P12_ACTIONS = {
     "listHomeBanners", "saveHomeBanner", "getBannerStats", "trackBannerEvent",
 }
 
-# P13 新增的 2 个套餐与席位 action
-P13_ACTIONS = {"getWorkspaceBilling", "saveWorkspaceBilling"}
+# P13 套餐与席位只读 action
+P13_ACTIONS = {"getWorkspaceBilling"}
 
-# P14 新增的 3 个平台套餐管理与订阅总览 action
-P14_ACTIONS = {"listBillingPlans", "saveBillingPlan", "listWorkspaceSubscriptions"}
+# P14 平台套餐目录与订阅总览只读 action
+P14_ACTIONS = {"listBillingPlans", "listWorkspaceSubscriptions"}
 
-# P15 新增的 4 个套餐订单 action
-P15_ACTIONS = {
-    "listBillingOrders", "createBillingOrder",
-    "submitBillingProof", "reviewBillingOrder",
-}
+# P16 虚拟支付订单：Web 只读列表，小程序下单与本人轮询
+P16_ACTIONS = {"listBillingOrders", "createBillingOrder", "getBillingOrder"}
 
 # listEntriesByUser 在旧云函数中零调用，审阅确认为死分支，本次清理未迁移
 REMOVED_DEAD_ACTIONS = {"listEntriesByUser"}
@@ -93,8 +90,8 @@ def test_all_actions_registered():
                              | P4_ACTIONS | P5_ACTIONS | P6_ACTIONS
                              | B1_ACTIONS | B2_ACTIONS | B4_ACTIONS
                              | P12_ACTIONS | P13_ACTIONS | P14_ACTIONS
-                             | P15_ACTIONS)
-    assert len(HANDLERS) == 71
+                             | P16_ACTIONS)
+    assert len(HANDLERS) == 68
 
 
 def test_action_metadata_complete():
@@ -113,7 +110,9 @@ def test_action_metadata_complete():
         assert not (meta.web and meta.mini_only)
 
     assert WEB_ACTIONS == frozenset(n for n, m in ACTIONS.items() if m.web)
-    assert MINI_ONLY_ACTIONS == frozenset({"confirmWebLogin"})
+    assert MINI_ONLY_ACTIONS == frozenset({
+        "confirmWebLogin", "createBillingOrder", "getBillingOrder",
+    })
 
 
 def test_unknown_action_raises_business_error():
@@ -168,7 +167,7 @@ def test_json_column_mapping_covers_all_tables():
         "notification_settings", "notification_logs", "scheduler_heartbeats",
         "home_banners", "banner_daily_stats",
         "plans", "workspace_subscriptions",
-        "billing_orders",
+        "billing_orders", "billing_subscription_baselines",
     }
     assert db.JSON_COLUMNS["workspaces"] == ["config"]
     assert "form_data" in db.JSON_COLUMNS["daily_entries"]
@@ -183,6 +182,7 @@ def test_json_column_mapping_covers_all_tables():
     assert db.JSON_COLUMNS["plans"] == ["features"]
     assert db.JSON_COLUMNS["workspace_subscriptions"] == []
     assert db.JSON_COLUMNS["billing_orders"] == []
+    assert db.JSON_COLUMNS["billing_subscription_baselines"] == ["snapshot"]
 
 
 def test_schema_has_required_unique_keys():
@@ -196,7 +196,7 @@ def test_schema_has_required_unique_keys():
         "uk_notification_setting", "uk_notify_dedupe", "uk_scheduler_job",
         "uk_home_banner_slot", "uk_banner_stat_date",
         "uk_plans_code", "uk_ws_subscription",
-        "uk_billing_order_no",
+        "uk_billing_order_no", "uk_billing_wx_order", "uk_billing_baseline_ws",
     ):
         assert key in sql
 

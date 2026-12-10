@@ -24,13 +24,13 @@ from typing import Any, Dict, Optional
 from fastapi import FastAPI, Header, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import JSONResponse, Response, StreamingResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from . import auth, config, db, security
 from .handlers import MINI_ONLY_ACTIONS, WEB_ACTIONS, BusinessError, dispatch, web
+from .services import billing_orders, scheduler, wechat
 from .services import home_banners as home_banner_service
-from .services import scheduler, wechat
 
 logger = logging.getLogger("jinribao")
 
@@ -305,6 +305,43 @@ def web_refresh(authorization: Optional[str] = Header(default=None)) -> JSONResp
         "token": token,
         "expiresIn": config.WEB_TOKEN_TTL_HOURS * 3600,
     }})
+
+
+# ---------------------------------------------------------------------------
+# P16 微信支付消息推送（安全模式）
+# ---------------------------------------------------------------------------
+def _payment_notify_xml(code: int, message: str) -> Response:
+    body = ("<xml><ErrCode>%d</ErrCode><ErrMsg><![CDATA[%s]]></ErrMsg></xml>"
+            % (code, message))
+    return Response(content=body, media_type="application/xml")
+
+
+@app.get("/pay/wechat/notify")
+def wechat_payment_notify_verify(signature: str = "", timestamp: str = "",
+                                 nonce: str = "", echostr: str = "") -> Response:
+    try:
+        echo = wechat.verify_notify_echo(signature, timestamp, nonce, echostr)
+        return Response(content=echo, media_type="text/plain")
+    except BusinessError:
+        return Response(content="invalid signature", status_code=403, media_type="text/plain")
+
+
+@app.post("/pay/wechat/notify")
+async def wechat_payment_notify(request: Request, msg_signature: str = "",
+                                timestamp: str = "", nonce: str = "") -> Response:
+    raw = await request.body()
+    if len(raw) > 64 * 1024:
+        return _payment_notify_xml(-1, "message too large")
+    try:
+        event = wechat.decrypt_notification(raw, msg_signature, timestamp, nonce)
+        billing_orders.handle_notification(event)
+        return _payment_notify_xml(0, "success")
+    except BusinessError as exc:
+        logger.warning("virtual payment notification rejected: %s", str(exc)[:160])
+        return _payment_notify_xml(-1, "retry")
+    except Exception as exc:
+        logger.error("virtual payment notification failed: %s", type(exc).__name__)
+        return _payment_notify_xml(-1, "retry")
 
 
 # ---------------------------------------------------------------------------

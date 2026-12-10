@@ -1,0 +1,81 @@
+<view class="page">
+  <view wx:if="{{loading}}" class="empty">加载中…</view>
+
+  <block wx:else>
+    <view wx:if="{{errorText}}" class="card error-card">
+      <view class="sub">{{errorText}}</view>
+      <button class="btn-ghost retry-btn" bindtap="load">重新加载</button>
+    </view>
+
+    <block wx:if="{{workspace}}">
+      <view class="card">
+        <view class="card-title">当前空间</view>
+        <view class="workspace-name">{{workspace.name}}</view>
+        <view class="weak">套餐：{{billing.plan.name || '免费版'}} · 状态：{{billing.status}}</view>
+        <view class="weak" wx:if="{{billing.subscription.expiresAt}}">到期：{{billing.subscription.expiresAt}}</view>
+        <view class="weak tip">支付前会再次确认空间；所有金额由服务端按整数分计算。</view>
+      </view>
+
+      <view class="card">
+        <view class="card-title">选择套餐</view>
+        <view
+          wx:for="{{plans}}"
+          wx:key="code"
+          class="plan-option {{selectedPlan.code === item.code ? 'selected' : ''}} {{!item.productConfigured || item.priceMonthFen <= 0 ? 'disabled' : ''}}"
+          data-code="{{item.code}}"
+          bindtap="choosePlan"
+        >
+          <view class="option-main">
+            <view class="option-title">{{item.name}}</view>
+            <view class="weak">席位：{{item.seatLimit === null ? '不限' : item.seatLimit}}</view>
+          </view>
+          <view class="option-price">
+            <view>{{item.priceText}} / 月</view>
+            <view class="weak" wx:if="{{!item.productConfigured && item.priceMonthFen > 0}}">道具未配置</view>
+            <view class="weak" wx:if="{{item.priceMonthFen <= 0}}">免费套餐</view>
+          </view>
+        </view>
+      </view>
+
+      <view class="card">
+        <view class="card-title">购买时长</view>
+        <view class="month-options">
+          <view
+            wx:for="{{monthOptions}}"
+            wx:key="*this"
+            class="month-option {{months === item ? 'selected' : ''}}"
+            data-months="{{item}}"
+            bindtap="chooseMonths"
+          >{{item}} 个月</view>
+        </view>
+        <view class="total-line">应付金额：<text class="total-price">{{totalText}}</text></view>
+        <button
+          class="btn-primary pay-btn"
+          loading="{{paying}}"
+          disabled="{{paying || !selectedPlan || !selectedPlan.productConfigured || selectedPlan.priceMonthFen <= 0 || !payment.enabled}}"
+          bindtap="pay"
+        >确认空间并支付</button>
+        <view wx:if="{{!payment.enabled}}" class="weak tip">虚拟支付配置尚未完成，暂不能下单。</view>
+        <view wx:if="{{statusMessage}}" class="status-message">{{statusMessage}}</view>
+        <view class="weak tip">iOS 需 iOS 15+、微信 8.0.68+，由 Apple IAP 完成支付。前端回调不直接开通权益。</view>
+      </view>
+
+      <view class="card">
+        <view class="card-title">最近订单</view>
+        <view wx:if="{{!orders.length}}" class="empty-small">暂无订单</view>
+        <view wx:for="{{orders}}" wx:key="id" class="order-row">
+          <view class="order-head">
+            <text class="order-name">{{item.planName}} · {{item.months}} 个月</text>
+            <text class="order-status status-{{item.status}}">{{item.statusText}}</text>
+          </view>
+          <view class="weak mono">{{item.orderNo}}</view>
+          <view class="order-foot">
+            <text>{{item.amountText}}</text>
+            <text class="weak">{{item.displayTime}}</text>
+          </view>
+          <view wx:if="{{item.refundException || item.syncError}}" class="order-error">{{item.refundException || item.syncError}}</view>
+        </view>
+      </view>
+    </block>
+  </block>
+</view>

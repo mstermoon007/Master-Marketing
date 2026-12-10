@@ -52,13 +52,12 @@ def test_web_whitelist_covers_member_and_analysis_management():
                  "runAnalysisCompare", "getAnalysisCompare", "listAnalysisComparisons",
                  "diffTemplateVersions", "getTemplateFieldDictionary",
                  "listHomeBanners", "saveHomeBanner", "getBannerStats",
-                 "getWorkspaceBilling", "saveWorkspaceBilling",
-                 "listBillingPlans", "saveBillingPlan", "listWorkspaceSubscriptions",
-                 "listBillingOrders", "createBillingOrder",
-                 "submitBillingProof", "reviewBillingOrder"):
+                 "getWorkspaceBilling", "listBillingPlans", "listWorkspaceSubscriptions",
+                 "listBillingOrders"):
         assert name in WEB_ACTIONS, name
     for name in ("saveEntry", "getMyEntry", "listMyEntries", "log",
-                 "confirmWebLogin", "getMyStats", "trackBannerEvent"):
+                 "confirmWebLogin", "getMyStats", "trackBannerEvent",
+                 "createBillingOrder", "getBillingOrder"):
         assert name not in WEB_ACTIONS, name
 
 

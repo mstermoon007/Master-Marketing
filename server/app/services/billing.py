@@ -17,7 +17,7 @@ EXPIRY_REMIND_DAYS = 7
 
 PLAN_STATUSES = ("active", "inactive")
 SUB_STATUSES = ("active", "trial", "expired", "suspended")
-SUB_SOURCES = ("offline", "manual", "trial", "wechat_personal")
+SUB_SOURCES = ("offline", "manual", "trial", "wechat_virtual")
 
 # 权益编码：套餐 features 数组里的取值，供后续按能力放行
 FEATURE_CODES = (
@@ -50,10 +50,13 @@ def get_plan(conn, code: Optional[str]) -> Optional[dict]:
     return db.get_doc_by_field(conn, "plans", "code", code)
 
 
-def get_subscription(conn, workspace_id: Optional[str]) -> Optional[dict]:
+def get_subscription(conn, workspace_id: Optional[str], for_update: bool = False) -> Optional[dict]:
     if not workspace_id:
         return None
-    return db.get_doc_by_field(conn, "workspace_subscriptions", "workspace_id", workspace_id)
+    sql = "SELECT * FROM `workspace_subscriptions` WHERE `workspace_id` = %s LIMIT 1"
+    if for_update:
+        sql += " FOR UPDATE"
+    return db.row_to_dict(db.one(conn, sql, (workspace_id,)), "workspace_subscriptions")
 
 
 def resolve_status(sub: Optional[dict], now: Optional[datetime] = None) -> str:
@@ -240,6 +243,12 @@ def list_expiring(conn, days: int = EXPIRY_REMIND_DAYS,
                   today: Optional[str] = None) -> list:
     """返回未来 N 天内到期（含当天）且仍生效的订阅。"""
     base = today or expected.local_today()
+    status_now = None
+    if today:
+        # 显式业务日期用于回放或测试时，状态与剩余天数必须共用同一时点。
+        status_now = datetime.strptime(today, "%Y-%m-%d").replace(
+            tzinfo=expected.SHANGHAI,
+        ).astimezone(timezone.utc)
     rows = db.query(
         conn,
         "SELECT s.*, w.name AS workspace_name, w.workspace_code "
@@ -249,7 +258,7 @@ def list_expiring(conn, days: int = EXPIRY_REMIND_DAYS,
     )
     out = []
     for row in rows:
-        status = resolve_status(row)
+        status = resolve_status(row, status_now)
         if status not in ("active", "trial"):
             continue
         remain = days_left(row, base)
@@ -299,7 +308,7 @@ def save_subscription(conn, workspace_id: str, values: dict, actor: Optional[str
     now = db.now_iso()
     payload = dict(values)
     payload["updated_at"] = now
-    existing = get_subscription(conn, workspace_id)
+    existing = get_subscription(conn, workspace_id, for_update=True)
     if existing:
         db.update(conn, "workspace_subscriptions", existing["id"], payload)
     else:

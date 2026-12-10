@@ -31,6 +31,10 @@
         <text>切换工作空间 / 团队</text>
         <text class="menu-arrow">›</text>
       </view>
+      <view class="menu-item" wx:if="{{canBuyBilling}}" bindtap="goBilling">
+        <text>套餐订阅</text>
+        <text class="menu-arrow">›</text>
+      </view>
     </view>
 
     <!-- 通知设置 -->

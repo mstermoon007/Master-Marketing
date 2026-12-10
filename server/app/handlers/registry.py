@@ -132,17 +132,13 @@ _ROWS = (
     ("saveHomeBanner", "banners", True, True, "按位置保存首页 Banner"),
     ("getBannerStats", "banners", True, False, "读取 Banner 曝光与点击统计"),
     ("trackBannerEvent", "banners", False, True, "上报 Banner 曝光或点击"),
-    # ---- 套餐与席位（P13）----
+    # ---- 套餐、订阅与虚拟支付订单（P13/P14/P16）----
     ("getWorkspaceBilling", "billing", True, False, "读取空间套餐、席位用量与权益"),
-    ("saveWorkspaceBilling", "billing", True, True, "手动分配空间套餐、席位与到期时间"),
     ("listBillingPlans", "billing", True, False, "读取全局套餐目录与使用量"),
-    ("saveBillingPlan", "billing", True, True, "新增或修改全局套餐"),
     ("listWorkspaceSubscriptions", "billing", True, False, "跨空间查看订阅与到期状态"),
-    # ---- 套餐订单（P15）----
-    ("listBillingOrders", "billing", True, False, "读取空间或平台订单列表"),
-    ("createBillingOrder", "billing", True, True, "创建套餐订单并返回收款信息"),
-    ("submitBillingProof", "billing", True, True, "提交订单微信交易单号"),
-    ("reviewBillingOrder", "billing", True, True, "平台管理员审核订单并开通或续期"),
+    ("listBillingOrders", "billing", True, False, "读取空间或平台虚拟支付订单"),
+    ("createBillingOrder", "billing", False, True, "小程序创建虚拟支付订单并返回支付签名"),
+    ("getBillingOrder", "billing", False, False, "小程序轮询本人订单发货与退款状态"),
     # ---- 通知与监控 ----
     ("getSubscribeTemplates", "notify", False, False, "读取已配置的订阅模板 ID"),
     ("getNotificationSettings", "notify", True, False, "读取本人订阅设置"),
@@ -173,7 +169,7 @@ def _build() -> dict:
             module=module_name,
             handler=handler,
             web=is_web,
-            mini_only=(name == "confirmWebLogin"),
+            mini_only=(name in {"confirmWebLogin", "createBillingOrder", "getBillingOrder"}),
             mutating=is_mutating,
             summary=summary,
         )

@@ -80,10 +80,10 @@ def _build_scheduler() -> BlockingScheduler:
         replace_existing=True,
     )
     sched.add_job(
-        with_conn(billing_orders.expire_orders, job_id="p15_order_expire"),
-        IntervalTrigger(minutes=30),
-        id="p15_order_expire",
-        name="订单超时关闭",
+        with_conn(billing_orders.sync_due_orders, job_id="p16_virtual_payment_sync"),
+        IntervalTrigger(minutes=5),
+        id="p16_virtual_payment_sync",
+        name="虚拟支付查单与补发",
         replace_existing=True,
     )
     add_retention_job(sched)

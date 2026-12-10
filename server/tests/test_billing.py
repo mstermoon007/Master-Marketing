@@ -165,11 +165,7 @@ def test_platform_admin_whitelist(monkeypatch):
     with pytest.raises(common.BusinessError, match="平台管理员"):
         common.require_platform_admin("u-other")
 
-    monkeypatch.setattr(handler, "require_platform_admin", lambda uid: None)
-    with pytest.raises(handler.BusinessError, match="未知权益"):
-        handler.save_billing_plan(None, "u-admin", {
-            "code": "pro2", "name": "专业版2", "features": ["not_exist"],
-        })
+    assert len(handler.HANDLERS) == 6
 
 
 def test_scheduler_worker_includes_subscription_reminder():
@@ -178,18 +174,3 @@ def test_scheduler_worker_includes_subscription_reminder():
 
     jobs = scheduler_worker._build_scheduler().get_jobs()
     assert "p13_subscription_remind" in [job.id for job in jobs]
-
-
-def test_save_plan_blocks_inactive_in_use(monkeypatch):
-    from app.handlers import billing as handler
-
-    monkeypatch.setattr(handler, "require_platform_admin", lambda uid: None)
-    monkeypatch.setattr(handler.billing, "get_plan",
-                        lambda conn, code: {"id": "p1", "code": code})
-    monkeypatch.setattr(handler.db, "one", lambda *a, **k: {"c": 1})
-
-    with pytest.raises(handler.BusinessError, match="不能停用"):
-        handler.save_billing_plan(None, "u-admin", {
-            "code": "pro", "name": "专业版", "seatLimit": 10,
-            "features": ["teams"], "status": "inactive",
-        })

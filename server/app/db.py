@@ -45,6 +45,7 @@ JSON_COLUMNS: Dict[str, List[str]] = {
     "plans": ["features"],
     "workspace_subscriptions": [],
     "billing_orders": [],
+    "billing_subscription_baselines": ["snapshot"],
 }
 
 

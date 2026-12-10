@@ -98,7 +98,7 @@ if grep -rnE "今日报数|日工作记录" \
     --include='*.js' --include='*.json' --include='*.wxml' --include='*.wxss' \
     --include='*.md' --include='*.py' --include='*.sql' --include='*.sh' \
     --exclude-dir=.workbuddy --exclude-dir=.codebuddy --exclude-dir=.agents \
-    --exclude-dir=.venv --exclude-dir=.git --exclude-dir=.github --exclude='finish.sh' \
+    --exclude-dir=.trae --exclude-dir=.venv --exclude-dir=.git --exclude-dir=.github --exclude='finish.sh' \
     . 2>/dev/null; then
   echo "  ↑ 旧名称仍有命中，请人工确认"
   note_fail
@@ -163,5 +163,5 @@ if [ "$FAIL" -eq 0 ]; then
 else
   echo "=== 完成：存在失败项，见上方 ↑ ==="
 fi
-echo "部署迁移：server/sql/migrate_p2_report_tasks.sql → server/sql/migrate_p3_analysis.sql → server/sql/migrate_p4_workspaces.sql → server/sql/migrate_p5_web_tickets.sql → server/sql/migrate_p6_notifications.sql → server/sql/migrate_p6_heartbeat.sql → server/sql/migrate_p7_notify_scope.sql → server/sql/migrate_p8_analysis_workspace.sql → server/sql/migrate_p9_analysis_comparisons.sql → server/sql/migrate_p10_log_archive.sql → server/sql/migrate_p11_home_banners.sql → server/sql/migrate_p12_banner_stats.sql → server/sql/migrate_p13_billing.sql → server/sql/migrate_p15_billing_orders.sql"
+echo "部署迁移：server/sql/migrate_p2_report_tasks.sql → server/sql/migrate_p3_analysis.sql → server/sql/migrate_p4_workspaces.sql → server/sql/migrate_p5_web_tickets.sql → server/sql/migrate_p6_notifications.sql → server/sql/migrate_p6_heartbeat.sql → server/sql/migrate_p7_notify_scope.sql → server/sql/migrate_p8_analysis_workspace.sql → server/sql/migrate_p9_analysis_comparisons.sql → server/sql/migrate_p10_log_archive.sql → server/sql/migrate_p11_home_banners.sql → server/sql/migrate_p12_banner_stats.sql → server/sql/migrate_p13_billing.sql → server/sql/migrate_p16_virtual_payment.sql"
 exit "$FAIL"

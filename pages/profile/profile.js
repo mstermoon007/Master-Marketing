@@ -24,6 +24,7 @@ Page({
     roleText: '',
     isManager: false,
     isOwner: false,
+    canBuyBilling: false,
     memberSeeTeamTotal: false,
     inviteCode: '',
     errorText: '',
@@ -33,7 +34,7 @@ Page({
     wx.hideShareMenu({ menus: ['shareAppMessage', 'shareTimeline'] })
     const app = getApp()
     if (app && typeof app.syncTabBar === 'function') app.syncTabBar(2)
-    this.setData({ authState: 'checking' })
+    this.setData({ authState: 'checking', canBuyBilling: false })
     try {
       const ctx = await session.loadContext()
       if (!ctx.uid) {
@@ -50,6 +51,7 @@ Page({
         roleText: roleText(ctx.member),
         isManager: session.isManager(ctx.member),
         isOwner: !!ctx.member && (ctx.member.effective_role || ctx.member.role) === 'owner',
+        canBuyBilling: !!ctx.workspace && ['owner', 'admin'].includes(ctx.workspaceRole),
         inviteCode: ctx.team ? ctx.team.team_id : '',
         memberSeeTeamTotal: ctx.team && ctx.team.config ? !!ctx.team.config.memberSeeTeamTotal : false,
         errorText: '',
@@ -127,6 +129,11 @@ Page({
 
   goNotificationSettings: function () {
     wx.navigateTo({ url: '/pages/notification-settings/notification-settings' })
+  },
+
+  goBilling: function () {
+    if (!this.data.canBuyBilling) return
+    wx.navigateTo({ url: '/pages/billing/billing' })
   },
 
   goStats: function () {
