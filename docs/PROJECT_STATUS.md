@@ -12,7 +12,7 @@
 | 本地 HEAD | `fe837db`（`fix(banner): 收敛跳转类型为 none/page 并固化公开响应契约`） |
 | 应用版本 | `3.0.0`（`server/app/main.py` 的 `APP_VERSION`，`/health` 同源） |
 | 动作 / 页面 / 数据表 | 68 个 action / 18 个小程序页面 / 本地 schema 27 张表；生产当前 25 张（P16 两张表未部署） |
-| 本地验证 | 服务端 `335 passed`（非 MySQL）+ `14` 项真实 MySQL 集成测试（未设 `TEST_MYSQL_URL` 时跳过）；Web `6 个测试文件 / 35 项`；`ruff` + `mypy` 通过；`bash server/finish.sh` 8/8 通过 |
+| 本地验证 | 服务端 `336 passed`（非 MySQL）+ `14` 项真实 MySQL 集成测试（未设 `TEST_MYSQL_URL` 时跳过）；Web `6 个测试文件 / 35 项`；`ruff` + `mypy` 通过；`bash server/finish.sh` 8/8 通过 |
 | 生产版本 | `2.0.0`；据 2026-12-10 只读核查，最后更新时间 `2026-12-08 22:18:28`；P10 归档表与调度作业已上线 |
 | 生产变更 | 本轮仅执行只读核查与数据库备份，未执行迁移、部署、推送、提审、Nginx 修改或真实扣款 |
 
@@ -44,13 +44,13 @@
 | P7 | 通知去重按租户隔离 | 已交付 |
 | P8 | 分析任务空间归属 | 已交付 |
 | P9 | 分析横向对比 | 已交付 |
-| P10 | 审计 / 通知日志归档与留存清理 | 已上线并核查：归档表 2、P10 作业在镜像与运行进程中、心跳成功；白名单决策已固化（仅原生 SQL 访问 + 契约测试）；心跳增强与内网健康接口代码完成，生产迁移待发布；索引迁移与代码加固（删除前 id 全覆盖校验、统计用实际归档数、新增 `RETENTION_DRY_RUN`、`RETENTION_BATCH_SIZE` 夹到 1～500、修 `archive_mismatch` 幂等恢复误报）已完成并通过单测；真实 MySQL 端到端与结构漂移回归测试已完成（14 项集成测试通过，CI 已传 `TEST_MYSQL_URL` 必跑不跳过）；演练脚本与生产演练文档已完成并在一次性库实跑验证通过；部署与生产端演练作为债务挂起，待授权后执行 |
+| P10 | 审计 / 通知日志归档与留存清理 | 已上线并核查：归档表 2、P10 作业在镜像与运行进程中、心跳成功；白名单决策已固化（仅原生 SQL 访问 + 契约测试）；心跳增强与内网健康接口代码完成，生产迁移待发布；索引迁移与代码加固（删除前 id 全覆盖校验、统计用实际归档数、新增 `RETENTION_DRY_RUN`、`RETENTION_BATCH_SIZE` 夹到 1～500、修 `archive_mismatch` 幂等恢复误报）已完成并通过单测；真实 MySQL 端到端与结构漂移回归测试已完成（14 项集成测试通过，CI 已传 `TEST_MYSQL_URL` 必跑不跳过）；演练脚本与生产演练文档已完成并在一次性库实跑验证通过；部署与生产端演练作为债务挂起，待授权后执行；关闭口径 A 已定：部署 + `RETENTION_DRY_RUN=1` 观察 + 心跳/告警正常即关闭 P10，真实归档等数据自然过期后补 6H（不阻塞关闭） |
 | P11 | 首页 3 图 Banner 配置 | **开发收口完成**：文档/契约/测试一致，`link_type` 收敛为 `none/page`，响应体固化为 `data.banners`；生产表已存在，公网 Nginx `/marketing/` 反代待授权，生产验收未做 |
 | P12 | Banner Web 管理与曝光/点击统计 | **开发收口完成**：接口契约与埋点逻辑已核对，Web 统计页空态已具备（「所选区间暂无数据」）；生产表已存在，公网 Nginx `/marketing/` 反代待授权，统计验收未做 |
 | P13 | 套餐与席位基础设施 | 已上线 |
-| P14 | 平台套餐/订阅只读总览与到期提醒 | 代码已完成；生产状态待只读核查（无新增表） |
+| P14 | 平台套餐/订阅只读总览与到期提醒 | 代码已完成；只读核查脚本已备（[`p14_readonly_check.py`](../server/scripts/p14_readonly_check.py)，仅 SELECT）；生产核查待授权执行 |
 | P15 | 个人微信收款码与人工审核 | **已停止**，由 P16 替代，不得恢复旧方案 |
-| P16 | 微信小程序虚拟支付（Android + iOS Apple IAP） | 代码已完成；生产迁移、部署、远端推送、提审与真实扣款分别待授权 |
+| P16 | 微信小程序虚拟支付（Android + iOS Apple IAP） | 代码已完成；3.0.0 发布包已封版（[`release-3.0.0.md`](release/release-3.0.0.md)）；生产迁移、部署、远端推送、提审与真实扣款分别待授权 |
 | G0 | 去重隔离与订阅授权 | 已交付 |
 | G1 | 工程护栏（action 元数据 / 模板单一来源 / DB 集成 / 租户字段） | 已交付 |
 | G2 | 质量加固（静态检查 / 前端测试 / 安全 / 细节治理 / 启动竞态） | 已交付 |
@@ -61,7 +61,7 @@
 |---|---|---|---|
 | P10 部署（backend / scheduler 重建，含心跳增强迁移） | **债务挂起**：代码、迁移、单测已完成；生产未执行 | 备份可恢复、DDL 评审、`INTERNAL_HEALTH_TOKEN` 配置、提升 `APP_VERSION` | 单独授权 |
 | P10 源日志表 `created_at` 索引迁移（生产执行） | **债务挂起**：迁移与回滚就绪，`schema.sql` 与集成测试（含 EXPLAIN 走索引断言）已同步；生产未执行 | 备份、低峰窗口、先 EXPLAIN 确认 `WHERE created_at < ? ORDER BY created_at LIMIT N` 走索引；`ALGORITHM=INPLACE, LOCK=NONE` 在线执行 | 单独授权 |
-| P10 生产端归档演练（dry-run → 小批量实跑 → 对账） | **债务挂起**：影子库演练已通过（14 项集成测试 + 一次性库 seed/observe/run/verify/cleanup 全链路）；生产当前无过期数据 | 经批准的造数窗口或等待数据自然过期；按 [`release/p10-retention-drill.md`](release/p10-retention-drill.md) 执行 | 单独授权 |
+| P10 生产端归档演练（dry-run → 小批量实跑 → 对账） | **关闭口径 A（已定）**：生产部署 + dry-run 观察 + 心跳/告警正常即关闭 P10；真实归档等数据自然过期后再补 6H，不阻塞关闭 | 6C 部署后开启一次 `RETENTION_DRY_RUN=1` 观察并核对心跳；真实对账按 [`release/p10-retention-drill.md`](release/p10-retention-drill.md) 择期执行 | 单独授权 |
 | P11/P12 公网 Banner 接口 | **债务挂起**：仓库 `nginx-full.conf` 已含 `location /marketing/`，本地契约已收口；生产仍被 SPA 接管（只读探测返回 `text/html`） | 按 [`release/p11-banner-nginx-runbook.md`](release/p11-banner-nginx-runbook.md) 做最小片段变更、备份、`nginx -t`、低峰 reload | 单独授权 |
 | P14 生产状态核查 | 未完成只读核查 | 只读访问生产库与服务 | 只读核查无需写入授权 |
 | P16 生产迁移 | 未执行 | 备份可恢复、`p16_tables=2`、`invalid_order_statuses=0` 自检方案确认 | 单独授权 |
@@ -89,7 +89,7 @@
 | P16 真机验收 | 未执行；历史真机结果不作为本版证据 | Android / iOS 按 [`release/p16-virtual-payment-checklist.md`](release/p16-virtual-payment-checklist.md) 逐项通过 |
 | P16 真实支付 | 未执行 | 1/3/6/12 月购买、取消、失败、发货、续期、退款分别有订单号与结果记录 |
 | T21 通知设置与记录真机回归 | 待执行 | 按 [`DEVELOPMENT.md` §16](DEVELOPMENT.md#16-真机联调清单) T21 通过 |
-| P10 归档清理生产验证 | **债务挂起**：生产已执行两次均归档 0 条（无过期数据）；本地影子库验收通过 | 授权后按演练文档执行 dry-run 观察与一次真实对账（归档数=源表减少数、重跑不重复） |
+| P10 归档清理生产验证 | **关闭口径 A**：6C 部署后完成 dry-run 观察与心跳核对即关闭；真实对账等数据自然过期后补 | `RETENTION_DRY_RUN=1` 观察无异常、`archived_count/source_deleted_count` 与预测一致、无 `archive_mismatch` 告警 |
 | P11/P12 公网验收 | **未执行**（依赖 Nginx 授权） | 公网 `GET /marketing/home-banners` 返回 `application/json` + `data.banners`；`POST /marketing/banner-events` 返回 JSON；后台配 3 张 HTTPS 图；`banner_daily_stats` 有曝光/点击数据；按 runbook §6 归档 |
 | P14 到期提醒生产验证 | 未执行 | `WX_TMPL_SUBSCRIPTION_EXPIRY`、`PLATFORM_ADMIN_UIDS`、`SUBSCRIPTION_REMIND_TIME` 核对完成，提醒按空间与截止日期去重 |
 
@@ -139,6 +139,9 @@
 | [`../server/README.md`](../server/README.md) | 服务端部署与运维 |
 | [`release/p16-virtual-payment.md`](release/p16-virtual-payment.md) | P16 发布边界与发布记录 |
 | [`release/p16-virtual-payment-checklist.md`](release/p16-virtual-payment-checklist.md) | P16 验收清单 |
+| [`release/release-3.0.0.md`](release/release-3.0.0.md) | 3.0.0 发布包范围、迁移矩阵、6A–6F 部署顺序、验收与回滚 |
+| [`release/p10-retention-drill.md`](release/p10-retention-drill.md) | P10 归档留存演练与生产首次启用 |
+| [`release/p11-banner-nginx-runbook.md`](release/p11-banner-nginx-runbook.md) | Banner 公网反代最小变更、验证与回滚 |
 | [`archive/README.md`](archive/README.md) | 已冻结 / 已完成历史计划索引 |
 
 ## 8. 本轮整理记录（2026-12-10）
@@ -155,4 +158,6 @@
 - 除上述经授权的数据库备份外，未执行迁移、部署、推送、提审或 Nginx reload。
 - 2026-12-10：P10 本地交付完成（白名单定策、索引迁移、代码加固、真实 MySQL 测试、演练脚本与文档，331 项单测 + 14 项集成测试通过）；**部署（backend/scheduler 重建 + 心跳增强迁移）与生产端归档演练登记为债务挂起**，待单独授权。
 - 2026-12-10：P11 开发收口完成：响应体文档改为 `data.banners`，`link_type` 全链路收敛 `none/page`，补契约测试与运营配图说明；新增 Nginx 变更 runbook `docs/release/p11-banner-nginx-runbook.md`；只读探测确认生产 `/marketing/` 仍返回 `text/html`，生产变更与公网验收登记为债务挂起。
-- 2026-12-10：核销式 V2 · D0 基线同步：本地 HEAD 更新为 `fe837db`，服务端 335 项单测 + 14 项真实 MySQL 集成测试；P12 口径改为开发收口完成（统计空态已具备，无需改代码）；新增 §3.1 生产迁移矩阵（区分 P10 三个迁移的生产状态）；登记心跳迁移无回滚脚本的债务；P15 无活动代码引用，新增防回退契约测试。
+- 2026-12-10：核销式 V2 · D0 基线同步：本地 HEAD 更新为 `fe837db`，服务端 336 项单测 + 14 项真实 MySQL 集成测试；P12 口径改为开发收口完成（统计空态已具备，无需改代码）；新增 §3.1 生产迁移矩阵（区分 P10 三个迁移的生产状态）；登记心跳迁移无回滚脚本的债务；P15 无活动代码引用，新增防回退契约测试。
+- 2026-12-10：P10 关闭口径 A 固化：6C 部署 + `RETENTION_DRY_RUN=1` 观察 + 心跳/告警正常即关闭 P10；真实归档等数据自然过期后补 6H，不阻塞关闭。
+- 2026-12-10：PRE-REL 本地收口：新增 P14 只读核查脚本 `server/scripts/p14_readonly_check.py`（仅 SELECT：心跳、7 天内到期清单、`subscription_expiry` 状态与重复提醒、最近记录、服务器侧配置核对项）；新增 `docs/release/release-3.0.0.md`（迁移矩阵、配置清单、6A–6F 顺序、验收、回滚）；P16 发布说明版本与测试数同步为 `3.0.0` / 336 + 14；`APP_VERSION` 已提升至 `3.0.0`（未打 tag、未推送、未部署）。
